@@ -167,9 +167,9 @@
     if (!f) return null;
     const panes = { money: logMoneyPane(d), health: f.healthLogForm ? h('div', { id: 'c-healthlog' }, f.healthLogForm()) : null, progress: progressPane(d) };
     const show = (v) => { upPane = v; Object.entries(panes).forEach(([k, el]) => { if (el) el.hidden = k !== v; }); };
-    const segEl = seg([['money', '💸 Money'], ['health', '💪 Health'], ['progress', '📈 Progress']].filter(([k]) => panes[k]), upPane, show, 'What to update', 'up-t');
+    const segEl = seg([['money', 'Money'], ['health', 'Health'], ['progress', 'Progress']].filter(([k]) => panes[k]), upPane, show, 'Update', 'up-t');
     show(panes[upPane] ? upPane : 'money');
-    return card('lilac', '📝', 'Update', [segEl, Object.values(panes)], { wide: true, sub: 'Money · health · progress → feeds Money & Goals · syncs via the Outbox' });
+    return card('lilac', '📝', 'Update', [segEl, Object.values(panes)], { wide: true });
   }
 
   /* ================= Money: transaction form (Today quick entry + edit sheet) ================= */
@@ -368,7 +368,7 @@
   function mpatBlock(d) {
     const { h, fmtNum } = D();
     const m = mpatAuto(d), t = today();
-    if (!m || !m.days.length) return h('div', { class: 'gl-blk', id: 'c-mpat' }, h('p', { class: 'small muted' }, '📡 Waiting for the first MPAT answers — they sync automatically from the MPAT app and MPAT Trainer (nothing to log).'));
+    if (!m || !m.days.length) return h('div', { class: 'gl-blk', id: 'c-mpat' }, h('p', { class: 'small muted' }, 'None.'));
     const rows = mpatWeekRows(m, t);
     return h('div', { class: 'gl-blk', id: 'c-mpat' },
       h('p', { class: 'small' }, `🔥 Streak ${m.streak} day${m.streak === 1 ? '' : 's'}`, m.practicedToday ? ' · practiced today ✅' : ' · not yet today', m.lastPracticed ? h('span', { class: 'muted' }, ` · last ${fmtD(m.lastPracticed)}`) : null),
@@ -379,7 +379,7 @@
   function vaBlock(d) {
     const { h } = D();
     const t = today(), s = vaStats(d, t), leads = leadsOf(d);
-    if (!s.all.sent && !s.all.replies && !leads.length) return h('div', { class: 'gl-blk', id: 'c-va' }, h('p', { class: 'small muted' }, '💼 No applications yet — pulled automatically from the Work Application Tracker.'));
+    if (!s.all.sent && !s.all.replies && !leads.length) return h('div', { class: 'gl-blk', id: 'c-va' }, h('p', { class: 'small muted' }, 'None.'));
     const rate = (x) => (x.sent ? `${Math.round((x.replies / x.sent) * 100)}%` : '—');
     const by = {}; leads.forEach((x) => { by[x.v.status] = (by[x.v.status] || 0) + 1; });
     const hot = leads.filter((x) => ['Interview', 'Offer'].includes(x.v.status));
@@ -398,8 +398,7 @@
     const dueTxt = sv.due ? fmtD(sv.due, { weekday: undefined, year: 'numeric' }) : 'no target date';
     const kids = [];
     if (!m) kids.push(h('p', { class: 'small muted' }, 'Savings goal has no target amount yet.'));
-    else if (m.cur == null) kids.push(h('div', { class: 'meter' }, bar(null, sv.title), h('div', { class: 'meter-foot small muted' }, `current savings not set yet · target ${peso(m.target)} by ${dueTxt}${m.ml != null ? ` (${Math.max(0, Math.round(m.ml))} mo)` : ''}`)),
-      h('p', { class: 'small muted' }, 'Set your total savings on 🏠 Today → Update → Progress (or Denx adds finance.savingsTotal).'));
+    else if (m.cur == null) kids.push(h('div', { class: 'meter' }, bar(null, sv.title), h('div', { class: 'meter-foot small muted' }, `current savings not set yet · target ${peso(m.target)} by ${dueTxt}${m.ml != null ? ` (${Math.max(0, Math.round(m.ml))} mo)` : ''}`)));
     else kids.push(h('div', { class: 'meter' }, h('div', { class: 'meter-top' }, h('span', null, `${peso(m.cur)} of ${peso(m.target)}`), h('span', { class: 'small' }, `${m.pct}%`)), bar(m.pct, sv.title),
         h('div', { class: 'meter-foot small muted' }, `${sv.src}${sv.asOf ? ' · as of ' + fmtD(sv.asOf) : ''}${sv.local ? ' · ✎ this device' : ''} · target ${dueTxt}`)),
       h('div', { class: 'm-stats' }, tile(peso(m.remaining), '⛰️ Remaining', 'm-over'),
@@ -407,7 +406,7 @@
     if (mon.length) kids.push(h('p', { class: 'small muted' }, `📒 Logged this month: ${fl.net < 0 ? '−' : '+'}${peso(Math.abs(fl.net))} net (supporting info only – never changes the total)`));
     return h('div', { class: 'gl gl-sav', id: 'c-savings' }, h('div', { class: 'm-top' }, h('strong', { class: 'm-name' }, '💰 ', sv.title || 'Savings goal'), h('span', { class: 'chip area c-sun' }, 'Finance')), kids);
   }
-  const BLOCK = { wd1: [wd1Block, 'WD1 upgrade', 'Career'], mpat: [mpatBlock, 'MPAT practice', 'Career'], va: [vaBlock, 'Work applications', 'Career'] };
+  const BLOCK = { wd1: [wd1Block, 'WD1 upgrade', 'Career'], mpat: [mpatBlock, 'MPAT', 'Career'], va: [vaBlock, 'Work', 'Career'] };
   function goalsCard(d) {
     const { h, card, pick, objs, dueInfo, empty, hid } = D();
     const t = today(), hs = habits();
@@ -423,25 +422,28 @@
       const area = pick(g, 'area', 'category'), di = dueInfo(g.target_date, r.p === 100);
       const blk = BLOCK[r.metric] && !used.has(r.metric) ? (used.add(r.metric), BLOCK[r.metric][0](d)) : null;
       const msLeft = r.ms.filter((m) => !m.done), msDone = r.ms.length - msLeft.length;
-      return h('div', { class: 'gl' },
-        h('div', { class: 'm-top' }, h('strong', { class: 'm-name' }, pick(g, 'title', 'name') || '(goal)'), areaChip(area)),
-        h('div', { class: 'meter' }, bar(r.p, pick(g, 'title')),
-          h('div', { class: 'meter-foot small muted' }, r.p == null ? (r.metric === 'mpat' ? 'waiting for the first MPAT sync' : 'no data yet') : `${r.p}%${r.src === 'notes' ? ' · from notes' : r.src === 'milestones' ? ' · milestones' : ''}`, di ? h('span', { class: `chip ${di.cls}` }, '🏁 ', di.label) : null)),
-        r.lines.length ? h('ul', { class: 'gl-why small' }, r.lines.map((x) => h('li', null, x))) : null,
+      const fold = D().foldBox;
+      const detail = [
+        r.lines.length ? h('ul', { class: 'gl-why small' }, r.lines.map((x) => h('li', null, D().clipped ? D().clipped(x, 40) : x))) : null,
         blk,
-        pick(g, 'next_step', 'next') ? h('p', { class: 'gl-next' }, '👉 ', pick(g, 'next_step', 'next')) : null,
-        msLeft.length ? h('ul', { class: 'gl-mlist' }, msLeft.map((m) => h('li', null, '⬜ ', pick(m, 'text', 'title', 'item')))) : null,
-        msDone ? h('p', { class: 'small muted' }, `✅ ${msDone} milestone${msDone > 1 ? 's' : ''} done`) : null,
-        goalLink(d, g));
+        pick(g, 'next_step', 'next') ? h('p', { class: 'gl-next' }, D().clipped(pick(g, 'next_step', 'next'), 40)) : null,
+        msLeft.length ? h('ul', { class: 'gl-mlist' }, msLeft.map((m) => h('li', null, pick(m, 'text', 'title', 'item')))) : null,
+        msDone ? h('p', { class: 'small muted' }, `${msDone} done`) : null,
+        goalLink(d, g)
+      ];
+      return h('div', { class: 'gl' },
+        h('div', { class: 'm-top' }, h('strong', { class: 'm-name' }, D().clipped(pick(g, 'title', 'name') || 'Goal', 40)), h('span', { class: 'gl-pct' }, r.p == null ? '—' : r.p + '%')),
+        h('div', { class: 'meter' }, bar(r.p, pick(g, 'title'))),
+        fold ? fold('gl-' + D().hid(pick(g, 'title', 'name') || 'g'), 'Details', detail, false) : detail);
     };
     const sav = savingsBlock(d);
-    if (!active.length && !hold.length && !sav) return card('peach', '🎯', 'Goals', empty('No goals yet — Denx adds them to notes.json (see README).'));
-    const holdEl = hold.length ? h('div', { class: 'gl-hold' }, h('p', { class: 'm-h' }, `⏸️ On hold (${hold.length})`),
-      h('ul', { class: 'gl-why small' }, hold.map(({ g }) => h('li', null, h('strong', null, pick(g, 'title', 'name')), pick(g, 'next_step', 'next', 'note') ? h('span', { class: 'muted' }, ' — ' + pick(g, 'next_step', 'next', 'note')) : null, ' ', goalLink(d, g))))) : null;
-    const auto = active.filter((x) => x.r.src === 'auto').length;
-    return card('peach', '🎯', 'Goals', [h('div', { class: 'gl-list' }, active.map(row), sav), holdEl,
-      done.length ? h('p', { class: 'small muted' }, `✅ ${done.length} goal${done.length > 1 ? 's' : ''} done (kept in notes.json)`) : null,
-      h('p', { class: 'small muted' }, 'Read-only · computed from habits, logs and trackers – update them on 🏠 Today → Update.')], { badge: `${active.length} active${hold.length ? ` · ${hold.length} on hold` : ''}`, wide: true, sub: auto ? `${auto} computed automatically` : null });
+    if (!active.length && !hold.length && !sav) return card('peach', '🎯', 'Goals', empty('None.'));
+    const showAll = D().showAll;
+    const fold = D().foldBox;
+    const holdEl = hold.length ? fold('gl-hold', `Hold (${hold.length})`, h('ul', { class: 'gl-why small' }, hold.map(({ g }) => h('li', null, D().clipped(pick(g, 'title', 'name'), 40)))), false) : null;
+    const list = showAll ? showAll('gl-more', active, (xs) => h('div', { class: 'gl-list' }, xs.map(row)), 5) : h('div', { class: 'gl-list' }, active.map(row));
+    return card('peach', '🎯', 'Goals', [list, sav ? fold('gl-sav', 'Savings', sav, false) : null, holdEl,
+      done.length ? fold('gl-done', `Done (${done.length})`, h('p', { class: 'small muted' }, `${done.length} done`), false) : null], { badge: active.length || null, wide: true });
   }
   function habitProgressCard() {
     const { h, card, empty } = D();
@@ -493,33 +495,39 @@
       const c = ab.controls || {}, r = ab.radar || {}, w = isObj(d.wd1) ? d.wd1 : {}, cr = isObj(ab.career) ? ab.career : null, ld = isObj(ab.lastDuty) ? ab.lastDuty : null;
       const lr = isObj(w.live) ? w.live.req : null, hr = isObj(w.hours) ? w.hours.req : null, sr = isObj(w.sim) ? w.sim.req : null;
       const live = cr && cr.live != null ? cr.live : c.total, hours = r.total != null ? r.total : cr ? cr.hours : null;
-      g.push(grp('✈️', 'WD1 · intercepts & ABM hours', asOf(ab.updated), [
+      g.push(grp('✈️', 'WD1', asOf(ab.updated), [
         h('div', { class: 'm-stats au-stats' }, tile(fmtNum(live ?? 0), `live intercepts${lr ? ` · WD1 needs ${lr}` : ''}`, 'au-t'), tile(cr && cr.sim != null ? fmtNum(cr.sim) : '—', `sim intercepts${sr ? ` · needs ${sr}` : ''}`, 'au-t'),
           tile(fmtNum(hours ?? 0), `ABM hours${hr ? ` · of ${fmtNum(hr)}` : ''}`, 'au-t'), tile(ld ? fmtD(ld.date) : '—', 'last duty', 'au-t')),
         lr ? bar(pct(live || 0, lr), 'Live intercepts toward WD1', 'au-bar') : null,
         hr ? bar(pct(hours || 0, hr), 'ABM hours toward WD1', 'au-bar') : null,
         cr && cr.missing && cr.missing.length ? none('Time in service: waiting for the board — ' + cr.missing[0] + '.') : null,
         ld && (ld.recent || []).length ? h('ul', { class: 'au-list' }, ld.recent.slice().reverse().map((x) => h('li', null, h('span', null, fmtD(x.date)), h('strong', null, `${fmtNum(x.hours)} h on duty`)))) : none('No duty days on the board yet.')], 'au-abm'));
-    } else g.push(grp('✈️', 'WD1 · intercepts & ABM hours', '', none('Waiting for the first board pull — it syncs automatically (nothing to log).'), 'au-abm'));
+    } else g.push(grp('✈️', 'WD1', '', none('None.'), 'au-abm'));
     // MPAT
     const m = mpatAuto(d);
     if (m && m.days.length) {
       const rows = mpatWeekRows(m, today()).filter((r) => r.x);
-      g.push(grp('🎯', 'MPAT practice', asOf(m.updated), [
+      g.push(grp('🎯', 'MPAT', asOf(m.updated), [
         h('div', { class: 'm-stats au-stats' }, tile(String(m.streak), m.practicedToday ? 'day streak · today ✅' : 'day streak', 'au-t'), tile(String(m.week.sessions), 'sessions · 7 days', 'au-t'),
           tile(fmtNum(m.week.answered), 'questions · 7 days', 'au-t'), tile(m.week.acc != null ? m.week.acc + '%' : '—', 'accuracy · 7 days', 'au-t')),
         rows.length ? h('ul', { class: 'au-list' }, rows.slice(0, 5).map(({ iso, x }) => h('li', null, h('span', null, `${fmtD(iso)} · ${x.sessions} session${x.sessions === 1 ? '' : 's'}${x.trainer ? ` (${x.trainer} Trainer)` : ''}`), h('strong', null, `${fmtNum(x.answered)} answered${x.acc != null ? ' · ' + x.acc + '%' : ''}`)))) : null], 'au-mpat'));
-    } else g.push(grp('🎯', 'MPAT practice', '', none('Waiting for the first MPAT answers — the MPAT app and MPAT Trainer report them automatically (nothing to log).'), 'au-mpat'));
+    } else g.push(grp('🎯', 'MPAT', '', none('None.'), 'au-mpat'));
     // Work applications
     const w = a.work;
     if (w) {
       const K = { jobs: 'Jobs', faculty: 'Faculty', leads: 'VA leads' };
-      g.push(grp('💼', 'Work applications', asOf(w.updated), [
+      g.push(grp('💼', 'Work', asOf(w.updated), [
         h('div', { class: 'm-stats au-stats' }, tile(String(w.today.sent), 'sent today', 'au-t'), tile(String(w.sent7), 'sent · 7 days', 'au-t'), tile(String(w.replies7), 'replies · 7 days', 'au-t'), tile(String(w.total), 'contacted · all', 'au-t')),
         h('div', { class: 'au-chips' }, Object.entries(w.kinds || {}).map(([k, x]) => h('span', { class: 'chip au-chip' }, `${K[k] || k} · ${x.contacted}${x.replies ? ` · ${x.replies} repl${x.replies === 1 ? 'y' : 'ies'}` : ''}`))),
         (w.recent || []).length ? h('ul', { class: 'au-list' }, w.recent.slice(0, 5).map((x) => h('li', null, h('span', { class: 'au-ell' }, [x.title, x.org].filter(Boolean).join(' · ')), h('span', { class: 'au-st' }, `${x.status} · ${fmtD(x.date, { weekday: undefined })}`)))) : null], 'au-work'));
-    } else g.push(grp('💼', 'Work applications', '', none('Not synced yet — Denx snapshots the Work Application Tracker each refresh.'), 'au-work'));
-    return card('sky', '📡', 'Auto-synced', h('div', { class: 'au-grid' }, g), { wide: true, sub: 'Filled automatically at every refresh · nothing to enter' });
+    } else g.push(grp('💼', 'Work', '', none('None.'), 'au-work'));
+    const bits = [];
+    if (a && a.abm) bits.push('WD1');
+    if (m && m.days && m.days.length) bits.push('MPAT ' + m.streak + 'd');
+    if (w) bits.push('Work ' + (w.today && w.today.sent != null ? w.today.sent : ''));
+    const fold = D().foldBox;
+    const body = [bits.length ? h('p', { class: 'summary' }, bits.join(' · ')) : null, fold ? fold('au-more', 'Details', h('div', { class: 'au-grid' }, g), false) : h('div', { class: 'au-grid' }, g)];
+    return card('sky', '📡', 'Sync', body, { wide: true });
   }
   // Slots for app.js
   function cards(d) {
@@ -527,7 +535,7 @@
     return {
       today: [safe(autoCard, 'c-auto'), safe(updateCard, 'c-update')],
       money: [safe(moneyLogCard, 'm-txlog')],
-      goals: [safe(goalsCard, 'c-goals'), safe(habitProgressCard, 'c-habitprog')],
+      goals: [safe(goalsCard, 'c-goals')],
     };
   }
   window.Progress = { wd1Rows, mpatAuto, cards, loggedBetween, openExerciseLog, savingsMath, computeGoal, metricOf, flows, txList, vaStats, sheet };

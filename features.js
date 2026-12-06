@@ -187,7 +187,7 @@
       if (!add(kind, txt.value, due.value || '')) { txt.focus(); return; }
       toast(kind === 'note' ? '🗒️ Note saved – syncing via the Outbox' : `➕ ${kind === 'todo' ? 'To-do' : 'Reminder'} added – syncing via the Outbox`);
     } }, seg, h('div', { class: 'qc-row' }, txt, due, h('button', { type: 'submit', class: 'qc-add' }, 'Add')));
-    return h('div', { class: 'hero-cap', id: 'c-capture' }, h('p', { class: 'm-h' }, '✍️ Quick capture'), form, h('p', { class: 'small muted' }, 'Saved encrypted on this device · syncs via the Outbox'));
+    return h('div', { class: 'hero-cap', id: 'c-capture' }, h('p', { class: 'm-h' }, 'Capture'), form);
   }
   function exportPayload() { return { dn_edits: 1, device: O.device, exported: new Date().toISOString(), edits: O.edits.map(({ eid, sec, op, key: k, label, labelText, val, at }) => ({ eid, sec, op, key: k, label, labelText, val, at })) }; }
   function denxText() {
@@ -199,10 +199,12 @@
   function outboxCard() {
     const { h, card, empty } = D();
     const n = pending();
-    const list = n ? h('ul', { class: 'ob-list' }, O.edits.map((e) => h('li', { class: 'ob-item' + (missing.has(e.eid) ? ' miss' : '') },
-      h('span', { class: 'ob-txt' }, C.describe(e), missing.has(e.eid) ? h('span', { class: 'chip m-unver' }, 'not in notes.json any more') : null,
+    const row = (e) => h('li', { class: 'ob-item' + (missing.has(e.eid) ? ' miss' : '') },
+      h('span', { class: 'ob-txt' }, D().clipped ? D().clipped(C.describe(e), 40) : C.describe(e),
         h('span', { class: 'ob-at' }, new Date(e.at).toLocaleString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))),
-      h('button', { type: 'button', class: 'icon', 'aria-label': 'Discard edit: ' + C.describe(e), onclick: () => { drop((x) => x.eid === e.eid); save(); D().rerender(); } }, '✕')))) : empty('Nothing pending — notes.json is up to date with this device. ✨');
+      h('button', { type: 'button', class: 'icon', 'aria-label': 'Discard edit: ' + C.describe(e), onclick: () => { drop((x) => x.eid === e.eid); save(); D().rerender(); } }, '✕'));
+    const showAll = D().showAll;
+    const list = n ? (showAll ? showAll('ob-more', O.edits, (xs) => h('ul', { class: 'ob-list' }, xs.map(row)), 5) : h('ul', { class: 'ob-list' }, O.edits.slice(0, 5).map(row))) : empty('None.');
     const pre = h('textarea', { class: 'ob-pre', readonly: true, rows: '6', 'aria-label': 'Text for Denx' }); pre.value = n ? denxText() : '';
     const btns = h('div', { class: 'row-btns' },
       h('button', { type: 'button', class: 'tiny', disabled: !n || null, onclick: async () => { const ok = await copyText(denxText()); toast(ok ? '📋 Copied – paste it to Denx' : 'Copy blocked – long-press the text below'); } }, '📋 Copy for Denx'),
@@ -210,10 +212,9 @@
     const body = [
       clearedNote ? h('p', { class: 'ob-cleared' }, `✓ ${clearedNote} edit${clearedNote > 1 ? 's' : ''} now in notes.json – cleared`) : null,
       list, btns,
-      n ? h('details', { class: 'm-fold ob-fold' }, h('summary', null, h('span', null, 'Show text for Denx')), pre) : null,
-      lockedOld ? h('p', { class: 'small muted' }, '🔐 Edits saved under an older passphrase are kept encrypted (not shown). ',
-        h('button', { type: 'button', class: 'tiny ghost', onclick: () => { localStorage.removeItem(LS_LOCKED); lockedOld = false; D().rerender(); } }, 'Discard them')) : null,
-      h('p', { class: 'small muted' }, 'Clears itself once Denx’s next notes.json (≈05:24 / 21:24) shows the same state. The copied text is plain – send it only in a private chat.')];
+      n ? h('details', { class: 'm-fold ob-fold' }, h('summary', null, h('span', null, 'Text')), pre) : null,
+      lockedOld ? h('p', { class: 'small muted' }, 'Older passphrase edits kept. ',
+        h('button', { type: 'button', class: 'tiny ghost', onclick: () => { localStorage.removeItem(LS_LOCKED); lockedOld = false; D().rerender(); } }, 'Discard')) : null];
     clearedNote = 0;
     return card(n ? 'coral' : 'mist', '📤', 'Outbox', body, { badge: n ? `${n} pending` : null });
   }
@@ -244,24 +245,22 @@
 
   /* ================= Week view ================= */
   function weekCard(d) {
-    const { h, card } = D();
+    const { h, card, clipped, foldBox, showAll } = D();
     const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i)), end = days[6];
     const seen = new Set(), items = datedItems(d).filter((x) => { if (x.done) return false; const k = x.iso + '|' + D().normT(x.text); if (seen.has(k)) return false; seen.add(k); return true; }); // done items leave the calendar; same item twice → once
     const overdue = items.filter((x) => x.iso < t && ['tasking', 'todo', 'reminder', 'bill'].includes(x.kind));
-    const list = h('ol', { class: 'wk-days' }, days.map((iso, i) => {
-      const its = items.filter((x) => x.iso === iso);
-      const hb = window.Habits && window.Habits.dueOn ? window.Habits.dueOn(iso) : null;
-      return h('li', { class: 'wk-day' + (i === 0 ? ' today' : '') + (new Date(iso + 'T00:00:00Z').getUTCDay() % 6 === 0 ? ' wkend' : '') },
-        h('div', { class: 'wk-dh' }, h('strong', null, i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtD(iso, { day: undefined, month: undefined, weekday: 'long' })), h('span', { class: 'muted small' }, fmtD(iso, { weekday: undefined }))),
-        its.length ? h('ul', { class: 'wk-items' }, its.map((x) => h('li', { class: `wk-it k-${x.kind}` }, h('span', { class: 'wk-ico', 'aria-hidden': 'true' }, x.ico), h('span', null, x.text, x.approx ? h('span', { class: 'muted small' }, ' (approx)') : null), x.local ? h('span', { class: 'chip local' }, '✎') : null))) : null,
-        hb && hb.length ? h('p', { class: 'wk-hb' }, `🌸 ${hb.length} habit${hb.length > 1 ? 's' : ''}: `, hb.map((x) => x.emoji).join(' ')) : null,
-        !its.length && !(hb && hb.length) ? h('p', { class: 'wk-free muted small' }, 'Free day ✨') : null);
-    }));
-    const pings = h('label', { class: 'wk-ping small' }, h('input', { type: 'checkbox', id: 'due-pings', checked: (O && O.settings.duePings) || null, onchange: (e) => { if (O) { O.settings.duePings = e.target.checked; save(); } } }),
-      ' 🔔 Due pings while this page is open ', h('span', { class: 'muted' }, window.Habits && window.Habits.notifyOn && window.Habits.notifyOn() ? '(notifications on)' : '(turn on notifications in Habits → Manage)'));
-    const fold = window.DN && window.DN.foldBox;
-    const daysFold = fold ? fold('wk-days', 'This week', [list, pings], false) : [list, pings];
-    return card('sky', '🗓️', 'Week', [overdue.length ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `${overdue.length} overdue`)) : null, daysFold], { wide: true, badge: overdue.length ? overdue.length : `${fmtD(t, { weekday: undefined })} – ${fmtD(end, { weekday: undefined })}` });
+    const lines = [];
+    days.forEach((iso) => { items.filter((x) => x.iso === iso).forEach((x) => lines.push({ iso, x })); });
+    const li = ({ iso, x }) => h('li', { class: `wk-it k-${x.kind}` },
+      h('span', { class: 'time' }, new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })),
+      h('span', null, clipped(x.text, 42)));
+    const pings = h('label', { class: 'wk-ping small' }, h('input', { type: 'checkbox', id: 'due-pings', checked: (O && O.settings.duePings) || null, onchange: (e) => { if (O) { O.settings.duePings = e.target.checked; save(); } } }), ' Due pings');
+    const list = showAll ? showAll('wk-more', lines, (xs) => h('ul', { class: 'sched wk-lines', id: 'wk-lines' }, xs.map(li)), 7) : h('ul', { class: 'sched wk-lines', id: 'wk-lines' }, lines.slice(0, 7).map(li));
+    return card('sky', '🗓️', 'Week', [
+      overdue.length ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `${overdue.length} overdue`)) : null,
+      list,
+      foldBox ? foldBox('wk-pings', 'Pings', pings, false) : null
+    ], { wide: true, badge: overdue.length || lines.length || `${fmtD(t, { weekday: undefined })} – ${fmtD(end, { weekday: undefined })}` });
   }
 
   /* ================= Weekly review + wins ================= */
@@ -285,16 +284,17 @@
     const doneUniq = doneList.filter((x) => { const n = D().normT(x.text.replace(/ paid$/, '')); return n && !winTxt.includes(n); }); // a win already says it
     const tile = (v, l, cls) => h('div', { class: `m-stat ${cls || ''}` }, h('span', { class: 'm-stat-v' }, v), h('span', { class: 'm-stat-l' }, l));
     const tiles = h('div', { class: 'm-stats rv-stats' },
-      tile(hs && hs.pct != null ? Math.round(hs.pct * 100) + '%' : '—', '🌸 Habits (week)', 'm-paid'), tile(hs ? String(hs.perfect) : '—', '💯 Perfect days', 'm-unver'),
-      mpat != null ? tile(String(mpat), '✈️ MPAT sessions', 'm-gross') : null, tile(String(tasks), '🎖️ Taskings done', 'm-unpaid'), tile(String(paid), '💳 Bills paid', 'm-paid'));
-    const sec = (title, xs) => (xs.length ? [h('p', { class: 'm-h' }, title), h('ul', { class: 'bullets' }, xs.map((x) => h('li', null, x)))] : null);
+      tile(hs && hs.pct != null ? Math.round(hs.pct * 100) + '%' : '—', 'Habits', 'm-paid'), tile(hs ? String(hs.perfect) : '—', 'Perfect', 'm-unver'),
+      mpat != null ? tile(String(mpat), 'MPAT', 'm-gross') : null, tile(String(tasks), 'Taskings', 'm-unpaid'), tile(String(paid), 'Bills', 'm-paid'));
+    const sec = (title, xs) => (xs.length ? [h('p', { class: 'm-h' }, title), h('ul', { class: 'bullets' }, xs.map((x) => h('li', null, D().clipped ? D().clipped(x, 40) : x)))] : null);
     const nW = wk.length + doneUniq.length;
-    const body = [tiles,
-      h('details', { class: 'm-fold', id: 'rv-body' }, h('summary', null, h('span', null, 'Review')),
+    const body = [
+      h('details', { class: 'm-fold', id: 'rv-body' }, h('summary', null, h('span', null, nW ? `Wins (${nW})` : 'Review')),
+        tiles,
         nW ? h('details', { class: 'm-fold', id: 'rv-wins' }, h('summary', null, h('span', null, `Wins (${nW})`)),
-          h('ul', { class: 'rv-wins' }, wk.map((w) => h('li', null, D().clipped ? D().clipped(w.text, 90) : w.text, w.iso ? h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)) : null)),
-            doneUniq.map((x) => h('li', { class: 'rv-done' }, x.ico, ' ', x.text)))) : null,
-        older.length ? h('details', { class: 'm-fold', id: 'rv-wins-earlier' }, h('summary', null, h('span', null, `Earlier (${older.length})`)), h('ul', { class: 'bullets' }, older.slice(0, 20).map((w) => h('li', null, D().clipped ? D().clipped(w.text, 90) : w.text, h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)))))) : null,
+          h('ul', { class: 'rv-wins' }, wk.map((w) => h('li', null, D().clipped ? D().clipped(w.text, 40) : w.text, w.iso ? h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)) : null)),
+            doneUniq.map((x) => h('li', { class: 'rv-done' }, x.ico, ' ', D().clipped ? D().clipped(x.text, 40) : x.text)))) : null,
+        older.length ? h('details', { class: 'm-fold', id: 'rv-wins-earlier' }, h('summary', null, h('span', null, `Earlier (${older.length})`)), h('ul', { class: 'bullets' }, older.slice(0, 20).map((w) => h('li', null, D().clipped ? D().clipped(w.text, 40) : w.text, h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)))))) : null,
         wr ? sec('Highlights', lines(wr.highlights)) : null, wr ? sec('Lessons', lines(wr.lessons)) : null, wr ? sec('Next', lines(wr.next_focus)) : null)];
     return card('lav', '🏆', 'Review', body, { badge: `${fmtD(ws, { weekday: undefined })} – ${fmtD(we, { weekday: undefined })}` });
   }
@@ -331,8 +331,8 @@
     const dW = lastW && w30 && w30 !== lastW ? lastW.v - w30.v : null;
     const tile = (v, l, cls) => h('div', { class: `m-stat ${cls}` }, h('span', { class: 'm-stat-v' }, v), h('span', { class: 'm-stat-l' }, l));
     const tiles = h('div', { class: 'm-stats' },
-      tile(avg != null ? `${fmtNum(Math.round(avg * 10) / 10)} h` : '—', `😴 Sleep avg 7d${s7.length ? ` (${s7.length} night${s7.length === 1 ? '' : 's'})` : ''}`, avg != null && avg < 6 ? 'm-over' : avg != null && avg < 7 ? 'm-unpaid' : 'm-paid'),
-      tile(lastW ? `${fmtNum(lastW.v)} kg` : '—', `⚖️ Weight${dW != null ? ` · ${dW > 0 ? '+' : ''}${fmtNum(Math.round(dW * 10) / 10)} kg since ${fmtD(w30.iso, { weekday: undefined })}` : ''}`, 'm-gross'));
+      tile(avg != null ? `${fmtNum(Math.round(avg * 10) / 10)} h` : '—', 'Sleep', avg != null && avg < 6 ? 'm-over' : avg != null && avg < 7 ? 'm-unpaid' : 'm-paid'),
+      tile(lastW ? `${fmtNum(lastW.v)} kg` : '—', 'Weight', 'm-gross'));
     const chart = (title, pts, opts) => h('div', { class: 'hl-chart' }, h('p', { class: 'hl-ch' }, h('span', null, title), pts.length ? h('span', { class: 'muted small' }, `last ${opts.unit}: ${fmtNum(pts[pts.length - 1].v)} · ${fmtD(pts[pts.length - 1].iso, { weekday: undefined })}`) : null), spark(pts, opts));
     const pft = hh.pft && typeof hh.pft === 'object' ? hh.pft : null;
     const pftDi = pft ? dueInfo(pft.date, false) : null;
@@ -340,11 +340,13 @@
       objs(pft.events, 'name').length ? h('table', { class: 'hl-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Event'), h('th', null, 'Target'), h('th', null, 'Latest'))),
         h('tbody', null, objs(pft.events, 'name').map((e) => h('tr', null, h('td', null, pick(e, 'name', 'event')), h('td', null, pick(e, 'target', 'goal') || '—'), h('td', null, pick(e, 'latest', 'last', 'current') || '—'))))) : null) : null;
     const ex = exerciseBlock(d);
-    return card('aqua', '💪', 'Health & rest', h('div', { class: 'hl-grid' },
-      h('div', { class: 'hl-col' }, tiles, chart('😴 Sleep (hours)', sleep.slice(-14), { ref: 7, fmt: (v) => v + ' h', label: 'Sleep hours, last entries', color: '#5b6fd6', unit: 'night' }),
-        chart('⚖️ Weight (kg)', weight.slice(-20), { fmt: (v) => v + ' kg', label: 'Weight trend', color: '#17a28f', unit: 'entry' })),
-      h('div', { class: 'hl-col' }, ex, pftEl, pick(hh, 'notes', 'note') ? h('p', { class: 'm-note' }, '📝 ', pick(hh, 'notes', 'note')) : null,
-        h('p', { class: 'small muted' }, 'Log sleep, weight and exercise on 🏠 Today → Update → Health. Pink dots = pending sync. Dashed line = 7 h.'))), { wide: true, sub: 'Read-only · from your health log' });
+    const fold = D().foldBox;
+    return card('aqua', '💪', 'Health', [
+      tiles,
+      fold ? fold('hl-more', 'Details', [chart('Sleep', sleep.slice(-14), { ref: 7, fmt: (v) => v + ' h', label: 'Sleep hours, last entries', color: '#5b6fd6', unit: 'night' }),
+        chart('Weight', weight.slice(-20), { fmt: (v) => v + ' kg', label: 'Weight trend', color: '#17a28f', unit: 'entry' }), ex, pftEl,
+        pick(hh, 'notes', 'note') ? h('p', { class: 'm-note' }, D().clipped ? D().clipped(pick(hh, 'notes', 'note'), 90) : pick(hh, 'notes', 'note')) : null], false) : null
+    ], { wide: true });
   }
   // Health quick log (rendered inside Today → Update; the Health card itself is read-only on Goals)
   function healthLogForm() {
@@ -403,9 +405,9 @@
     const { h, card, objs, pick } = D();
     const xs = objs(d.quick_notes, 'text').filter((x) => pick(x, 'text', 'note', 'item') && !x.done).slice().reverse();
     if (!xs.length) return null;
-    const li = (x) => h('li', null, (D().clipped ? D().clipped(pick(x, 'text', 'note', 'item'), 90) : pick(x, 'text', 'note', 'item')), isoOf(x.date) ? h('span', { class: 'muted small' }, ' · ' + fmtD(isoOf(x.date))) : null, localChip(x));
-    return card('lilac', '🗒️', 'Notes', [h('ul', { class: 'bullets' }, xs.slice(0, 4).map(li)),
-      xs.length > 4 ? h('details', { class: 'm-fold', id: 'qn-older' }, h('summary', null, h('span', null, `Older notes (${xs.length - 4})`)), h('ul', { class: 'bullets' }, xs.slice(4).map(li))) : null], { badge: xs.length });
+    const li = (x) => h('li', null, (D().clipped ? D().clipped(pick(x, 'text', 'note', 'item'), 40) : pick(x, 'text', 'note', 'item')), isoOf(x.date) ? h('span', { class: 'muted small' }, ' · ' + fmtD(isoOf(x.date))) : null, localChip(x));
+    const showAll = D().showAll;
+    return card('lilac', '🗒️', 'Notes', showAll ? showAll('qn-older', xs, (ys) => h('ul', { class: 'bullets' }, ys.map(li)), 5) : [h('ul', { class: 'bullets' }, xs.slice(0, 5).map(li))], { badge: xs.length });
   }
 
   /* ================= Links (notes.json `links` + phone edits via the Outbox) ================= */
@@ -523,18 +525,27 @@
         hs.weeks.some((w) => w.note) ? h('div', { class: 'ft-wk-notes' }, hs.weeks.filter((w) => w.note).map((w) => h('p', { class: 'small ft-note ft-wk-note' }, h('strong', null, 'Week ' + w.week + (w.date ? ' · ' + fmtD(w.date, { weekday: undefined }) : '') + ': '), w.note))) : null);
     };
     const secs = [];
-    // section 1: targets
-    secs.push(h('section', { class: 'ft-sec', id: 'ft-targets', 'data-ft': 'targets' },
-      m.targets.length ? h('div', { class: 'm-stats ft-stats' }, m.targets.map((t) => h('div', { class: 'm-stat m-gross ft-stat' }, h('span', { class: 'm-stat-v' }, t.value), h('span', { class: 'm-stat-l' }, t.label)))) : null));
-    secs.push(fold('notes', 'Notes', '', [m.start.line ? h('p', { class: 'ft-start' }, m.start.line) : null, note(m.targetsNote), note(m.start.recommendation)], false));
-    // section 2: today (weekday in Asia/Manila → training day + lunch viand)
-    if (now && (now.training || now.viand)) {
-      const tr = now.training;
-      secs.push(fold('today', tr ? tr.name : 'Today', '', [
-        h('div', { class: 'ft-now-grid' },
-          tr ? h('div', { class: 'ft-now-box ft-now-train' }, h('span', { class: 'ft-k' }, 'Training'), h('strong', { class: 'ft-big' }, tr.name), tr.focus ? h('span', { class: 'muted small' }, tr.focus) : null, ul(tr.items, 'ft-small')) : null,
-          now.viand ? h('div', { class: 'ft-now-box ft-now-lunch' }, h('span', { class: 'ft-k' }, 'Lunch'), h('strong', { class: 'ft-big' }, now.viand)) : null)], false));
+    // Today: a few short plan lines, then the latest weight / measurement line. Everything else starts folded.
+    const plan = [];
+    if (now && now.training) {
+      plan.push(h('li', null, now.training.name));
+      if (now.training.focus) plan.push(h('li', null, now.training.focus));
     }
+    if (now && now.viand) plan.push(h('li', null, 'Lunch · ' + now.viand));
+    if (plan.length) secs.push(h('section', { class: 'ft-sec ft-today', id: 'ft-today', 'data-ft': 'today' }, h('p', { class: 'm-h' }, 'Today'), h('ul', { class: 'bullets' }, plan)));
+    const hh = d.health && typeof d.health === 'object' && !Array.isArray(d.health) ? d.health : {};
+    const wSeries = D().objs(hh.weight, 'date').map((x) => ({ iso: isoOf(x.date), v: D().num(x.kg) })).filter((p) => p.iso && p.v != null).sort((a, b) => a.iso.localeCompare(b.iso));
+    const lastW = wSeries[wSeries.length - 1];
+    const phNow = m.physique && m.physique.rows ? m.physique.rows.filter((r) => r.current) : [];
+    const wRow = phNow.find((r) => /weight/i.test(r.label || ''));
+    const weightTxt = wRow ? String(wRow.current) + (wRow.unit ? ' ' + wRow.unit : '') : (lastW ? (D().fmtNum ? D().fmtNum(lastW.v) : lastW.v) + ' kg' : null);
+    const other = phNow.filter((r) => r !== wRow).slice(0, 2);
+    const vitals = [weightTxt, ...other.map((r) => r.label + ' ' + r.current + (r.unit ? ' ' + r.unit : ''))].filter(Boolean);
+    if (vitals.length) secs.push(h('p', { class: 'ft-vitals', id: 'ft-vitals' }, vitals.join(' · ')));
+    secs.push(fold('targets', 'Targets', m.targets.length ? String(m.targets.length) : '', [
+      m.targets.length ? h('div', { class: 'm-stats ft-stats' }, m.targets.map((t) => h('div', { class: 'm-stat m-gross ft-stat' }, h('span', { class: 'm-stat-v' }, t.value), h('span', { class: 'm-stat-l' }, t.label)))) : null,
+      m.start.line ? h('p', { class: 'ft-start' }, m.start.line) : null, note(m.targetsNote), note(m.start.recommendation)
+    ], false));
     const hotT = now ? m.training.findIndex((x) => x.di === now.di) : -1, hotV = now ? m.viands.findIndex((x) => x.di === now.di) : -1;
     // section 2b: physique goals (optional – hidden when `fitness.physique` is absent). The V-taper ratio is computed by the model from shoulders ÷ waist.
     if (m.physique) {
@@ -554,51 +565,42 @@
     // section 3: daily food schedule
     secs.push(fold('food', 'Food', m.meals.length ? `${m.meals.length} meals` : '', [note(m.dietNote), ...m.meals.map((x) => h('div', { class: 'ft-meal' }, h('h4', { class: 'ft-h4' }, x.name), ul(x.items))), note(m.riceNote)], false));
     // section 4: weekly viand rotation + canned alternatives + sodium note
-    secs.push(fold('viands', 'Weekly viand rotation', '', [m.viands.length ? table('ft-viands', ['Day', 'Lunch'], m.viands.map((v) => [v.day, v.lunch]), hotV) : null,
+    secs.push(fold('viands', 'Viands', '', [m.viands.length ? table('ft-viands', ['Day', 'Lunch'], m.viands.map((v) => [v.day, v.lunch]), hotV) : null,
       m.viandAlts.length ? h('div', { class: 'ft-alts' }, h('span', { class: 'ft-k' }, 'Canned alternatives'), ul(m.viandAlts)) : null, note(m.viandNote)], false));
     // section 5: daily nutrition habits – a plain reference list (nothing to tick)
-    secs.push(fold('habits', 'Daily nutrition habits', '', [ul(m.habits, 'ft-habits'), note(m.habitsNote)], false));
+    secs.push(fold('habits', 'Habits', '', [ul(m.habits, 'ft-habits'), note(m.habitsNote)], false));
     // section 6: weekly training split + rules
     secs.push(fold('training', 'Training', '', [note(m.trainingIntro), ...m.training.map((x, i) => h('div', { class: 'ft-day' + (i === hotT ? ' ft-now' : ''), 'aria-current': i === hotT ? 'date' : null },
       h('h4', { class: 'ft-h4' }, `${x.day} · ${x.name}`), x.focus ? h('p', { class: 'small muted' }, x.focus) : null, ul(x.items))),
       m.trainingRules.length ? h('div', { class: 'ft-rules' }, h('span', { class: 'ft-k' }, 'Training rules'), ul(m.trainingRules)) : null], false));
     // section 7: monthly plan
-    secs.push(fold('months', 'Monthly plan', m.months.length ? `${m.months.length} months` : '', m.months.map((x) => h('div', { class: 'ft-month' },
+    secs.push(fold('months', 'Months', m.months.length ? `${m.months.length} months` : '', m.months.map((x) => h('div', { class: 'ft-month' },
       h('h4', { class: 'ft-h4' }, [x.n ? `Month ${x.n}` : '', x.title].filter(Boolean).join(' · ')), x.subtitle ? h('p', { class: 'small muted' }, x.subtitle) : null, ul(x.items), x.goal ? h('p', { class: 'ft-goal' }, h('strong', null, 'Goal: '), x.goal) : null)), false));
     // section 8: long-term milestones
-    secs.push(fold('milestones', 'Long-term milestones', '', [m.milestones.length ? table('ft-miles', ['Stage', 'Weight', 'Objective'], m.milestones.map((x) => [x.stage, x.weight || '—', x.objective || '—'])) : null, note(m.milestonesNote)], false));
+    secs.push(fold('milestones', 'Milestones', '', [m.milestones.length ? table('ft-miles', ['Stage', 'Weight', 'Objective'], m.milestones.map((x) => [x.stage, x.weight || '—', x.objective || '—'])) : null, note(m.milestonesNote)], false));
     // section 9: monthly progress tracker – READ-ONLY table; Denx fills it from notes.json, blank = "—", no inputs
-    secs.push(fold('tracker', 'Monthly progress tracker', '', m.tracker && m.tracker.rows.length ? [table('ft-trk', ['', ...m.tracker.columns], m.tracker.rows.map((r) => [r.label, ...r.cells])), note(m.tracker.note)] : [], false));
+    secs.push(fold('tracker', 'Tracker', '', m.tracker && m.tracker.rows.length ? [table('ft-trk', ['', ...m.tracker.columns], m.tracker.rows.map((r) => [r.label, ...r.cells])), note(m.tracker.note)] : [], false));
     // section 10: priorities + the 30-day mission
-    secs.push(fold('priorities', 'Priorities & 30-day mission', '', [m.priorities.length ? h('ol', { class: 'ft-prio' }, m.priorities.map((x) => h('li', null, h('strong', null, x.title), x.detail ? ' – ' + x.detail : ''))) : null, note(m.prioritiesNote),
+    secs.push(fold('priorities', 'Priorities', '', [m.priorities.length ? h('ol', { class: 'ft-prio' }, m.priorities.map((x) => h('li', null, h('strong', null, x.title), x.detail ? ' – ' + x.detail : ''))) : null, note(m.prioritiesNote),
       m.mission ? h('p', { class: 'ft-mission' }, m.mission) : null], false));
-    return card('aqua', '💪', 'Fitness', [...secs.filter(Boolean), m.updated ? h('p', { class: 'small muted ft-upd' }, 'Plan updated ', fmtD(m.updated, { weekday: undefined })) : null], { wide: true });
+    return card('aqua', '💪', 'Fitness', secs.filter(Boolean), { wide: true });
   }
   function linksCard(d) {
     const { h, card, objs, pick, empty } = D();
     const xs = objs(d.links, 'title').map((it) => ({ it, title: pick(it, 'title', 'name'), url: C.safeUrl(pick(it, 'url', 'href')), cat: pick(it, 'category') || 'Other', note: pick(it, 'note') })).filter((x) => x.title || x.url);
     const cats = []; xs.forEach((x) => { if (!cats.includes(x.cat)) cats.push(x.cat); });
     const canEdit = ready();
-    const groups = cats.map((c) => {
-      const rows = xs.filter((x) => x.cat === c);
-      return h('section', { class: 'lk-group' }, h('h3', { class: 'lk-cat' }, c, h('span', { class: 'muted small' }, ' · ' + rows.length)),
-        h('ul', { class: 'lk-list' }, rows.map((x) => h('li', { class: 'lk-row' + (x.it._local ? ' local' : ''), 'data-q': [x.title, x.note, x.cat, lkHost(x.url)].join(' ').toLowerCase() },
-          h('div', { class: 'lk-main' }, h('strong', { class: 'lk-title' }, x.title || lkHost(x.url)), localChip(x.it),
-            x.note ? h('span', { class: 'lk-note' }, x.note) : null,
-            h('span', { class: 'lk-host muted small', title: x.url || null }, x.url ? lkShow(x.url) : '⚠️ not an http(s) link – edit it')),
-          h('div', { class: 'lk-acts' },
-            x.url ? h('a', { class: 'lk-open', href: x.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open ' + x.title }, 'Open ↗') : null,
-            x.url ? h('button', { type: 'button', class: 'icon lk-copy', title: 'Copy link', 'aria-label': 'Copy link: ' + x.title, onclick: async () => { const ok = await copyText(x.url); toast(ok ? '📋 Link copied' : 'Copy blocked by the browser'); } }, '📋') : null,
-            canEdit ? h('button', { type: 'button', class: 'icon lk-edit', title: 'Edit', 'aria-label': 'Edit link: ' + x.title, onclick: () => { lkEdit = { key: lkKey(x.it), it: x.it }; lkErr = ''; D().rerender(); } }, '✎') : null)))));
-    });
-    const q = h('input', { type: 'search', id: 'lk-q', class: 'lk-q', placeholder: 'Filter links…', 'aria-label': 'Filter links', autocomplete: 'off', value: lkQuery,
+    const row = (x) => h('li', { class: 'lk-row' + (x.it._local ? ' local' : ''), 'data-q': [x.title, x.note, x.cat, lkHost(x.url)].join(' ').toLowerCase() },
+      x.url ? h('a', { class: 'lk-title', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title || lkHost(x.url)) : h('strong', { class: 'lk-title' }, x.title || 'Link'),
+      canEdit ? h('button', { type: 'button', class: 'icon lk-edit', title: 'Edit', 'aria-label': 'Edit link: ' + x.title, onclick: () => { lkEdit = { key: lkKey(x.it), it: x.it }; lkErr = ''; D().rerender(); } }, '✎') : null);
+    const q = h('input', { type: 'search', id: 'lk-q', class: 'lk-q', placeholder: 'Filter…', 'aria-label': 'Filter links', autocomplete: 'off', value: lkQuery,
       oninput: (e) => { lkQuery = e.target.value; filterLinks(box, lkQuery); } });
-    const box = h('div', { class: 'lk-groups' }, groups, h('p', { class: 'empty lk-none', hidden: true }));
+    const showAll = D().showAll;
+    const box = h('div', { class: 'lk-groups' }, showAll ? showAll('lk-more', xs, (ys) => h('ul', { class: 'lk-list' }, ys.map(row)), 5) : h('ul', { class: 'lk-list' }, xs.slice(0, 5).map(row)), h('p', { class: 'empty lk-none', hidden: true }));
     if (lkQuery) setTimeout(() => filterLinks(box, lkQuery), 0);
-    const addBtn = canEdit && !lkEdit ? h('button', { type: 'button', class: 'tiny', id: 'lk-add', onclick: () => { lkEdit = 'new'; lkErr = ''; D().rerender(); } }, '＋ Add link') : null;
+    const addBtn = canEdit && !lkEdit ? h('button', { type: 'button', class: 'tiny', id: 'lk-add', onclick: () => { lkEdit = 'new'; lkErr = ''; D().rerender(); } }, 'Add') : null;
     const body = [h('div', { class: 'lk-bar' }, q, addBtn), lkEdit && canEdit ? linkForm(cats) : null,
-      xs.length ? box : empty('No links yet — tap ＋ Add link.'),
-      h('p', { class: 'small muted' }, 'Links open in a new tab. Adds / edits / deletes are saved encrypted on this device and sync through the Outbox.')];
+      xs.length ? box : empty('None.')];
     return card('mint', '🔗', 'Links', body, { wide: true, badge: xs.length || null });
   }
 
@@ -647,10 +649,10 @@
   function searchCard() {
     const { h, card } = D();
     const res = h('ul', { class: 'sr-list', id: 'sr-list', 'aria-live': 'polite' });
-    const inp = h('input', { type: 'search', id: 'sr-q', placeholder: 'Search notes, money, habits…', 'aria-label': 'Search', autocomplete: 'off', value: lastQuery,
+    const inp = h('input', { type: 'search', id: 'sr-q', placeholder: 'Search…', 'aria-label': 'Search', autocomplete: 'off', value: lastQuery,
       oninput: (e) => { lastQuery = e.target.value; runSearch(res, lastQuery); } });
     setTimeout(() => runSearch(res, lastQuery), 0);
-    return card('mist', '🔍', 'Search', [inp, res], { wide: true, sub: 'Everything on this device: notes, edits not yet synced, habit names' });
+    return card('mist', '🔍', 'Search', [inp, res], { wide: true });
   }
   function runSearch(res, q) {
     const { h } = D();
@@ -704,7 +706,7 @@
       board.dataset.view = sec;
       let shown = 0;
       for (const el of board.children) { el.hidden = (el.dataset.sec || 'today') !== sec; if (!el.hidden) shown++; }
-      if (!shown) { const ph = D().card('mist', '🌿', 'Nothing here yet', D().empty('No data for this section in notes.json yet – see README “For Denx”.')); ph.id = 'c-empty-sec'; ph.dataset.sec = sec; board.append(ph); }
+      if (!shown) { const ph = D().card('mist', '🌿', 'None', D().empty('None.')); ph.id = 'c-empty-sec'; ph.dataset.sec = sec; board.append(ph); }
     }
     layout();
     const nav = document.getElementById('secnav');
@@ -775,9 +777,9 @@
       todayMid: [],
       more: [safe(quickNotesCard, 'c-quick_notes')],
       week: [safe(weekCard, 'c-week'), safe(reviewCard, 'c-review')],
-      goals: [safe(healthCard, 'c-health')],
+      goals: [],
       links: [safe(linksCard, 'c-links')],
-      fitness: [safe(fitnessCard, 'c-fitness')],
+      fitness: [safe(fitnessCard, 'c-fitness'), safe(healthCard, 'c-health')],
       search: [safe(searchCard, 'c-search')],
     };
   }

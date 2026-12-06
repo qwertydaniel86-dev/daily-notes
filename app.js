@@ -96,11 +96,9 @@
     const cap = window.Features && window.Features.captureEl ? window.Features.captureEl() : null;
     return h('article', { class: 'card c-sun wide hero' }, h('div', { class: 'hero-grid' },
       h('div', { class: 'hero-main' },
-        h('p', { class: 'hero-date' }, '📅 ', new Date(t + 'T12:00:00+08:00').toLocaleDateString('en-GB', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
-        vText ? h('blockquote', { class: 'verse' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, '📖 '), `“${vText}”`, vRef ? h('cite', null, ` — ${vRef}`) : null)
-              : h('p', { class: 'verse muted' }, '📖 “This is the day that the LORD has made; let us rejoice and be glad in it.” — Psalm 118:24'),
-        failed ? h('p', { class: 'hero-alert small' }, `⚠️ ${failed} automation${failed > 1 ? 's' : ''} failed · details on 🗓️ Week`) : null,
-        upd ? h('p', { class: 'small muted' }, 'Notes updated ', fmtUpdated(upd)) : null),
+        h('p', { class: 'hero-date' }, new Date(t + 'T12:00:00+08:00').toLocaleDateString('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' })),
+        vText ? h('blockquote', { class: 'verse' }, clipped(`“${vText}”` + (vRef ? ` — ${vRef}` : ''), 90)) : null,
+        failed ? h('p', { class: 'hero-alert small' }, `${failed} failed · Money`) : null),
       cap));
   }
   function fmtUpdated(s) {
@@ -129,6 +127,13 @@
     const body = [].concat(kids).filter(Boolean);
     if (!body.length) return null;
     return h('details', { class: 'm-fold', id: id || null, open: open ? '' : null }, h('summary', null, h('span', null, title)), body);
+  };
+  const showAll = (id, items, render, n) => {
+    n = n == null ? 5 : n;
+    if (!items || !items.length) return null;
+    const head = render(items.slice(0, n));
+    if (items.length <= n) return head;
+    return [head, foldBox(id, `Show all (${items.length - n} more)`, render(items.slice(n)), false)];
   };
 
   /* ---------- ✅ Today: schedule (today) + open to-dos + open reminders in one card; done items fold away ---------- */
@@ -234,25 +239,23 @@
     const done = rows.filter((r) => r.st.key === 'done');
     const over = open.filter((r) => r.di && r.di.overdue).length;
     const row = ({ it, st, di }) => h('li', { class: `task st-${st.key}${di && di.overdue ? ' overdue' : ''}` },
-      h('div', { class: 'task-top' }, h('strong', null, pick(it, 'task', 'title', 'item') || '(untitled)', localMark(it)), statusCtl(it, st)),
-      h('div', { class: 'task-meta' },
-        pick(it, 'lead', 'opr', 'owner') ? h('span', null, '👤 ', pick(it, 'lead', 'opr', 'owner')) : null,
-        di && st.key !== 'done' ? h('span', { class: `chip ${di.cls}` }, di.overdue ? '⚠️ ' : '📅 ', di.label) : null,
-        pick(it, 'notes', 'note') ? h('span', { class: 'task-notes' }, '📝 ', clipped(pick(it, 'notes', 'note'), 90)) : null));
-    return card('lav', '🎖️', 'Unit taskings', [
-      over ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `⚠️ ${over} overdue`)) : null,
-      open.length ? h('ul', { class: 'tasks' }, open.map(row)) : empty('No open taskings. 🙌'),
+      h('div', { class: 'task-top' }, h('strong', null, clipped(pick(it, 'task', 'title', 'item') || 'Task', 40), localMark(it)), statusCtl(it, st)),
+      di && st.key !== 'done' ? h('span', { class: `chip ${di.cls}` }, di.overdue && di.days != null ? `${-di.days}d overdue` : (di.label || '')) : null);
+    return card('lav', '🎖️', 'Taskings', [
+      over ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `${over} overdue`)) : null,
+      open.length ? showAll('task-more', open, (xs) => h('ul', { class: 'tasks' }, xs.map(row)), 5) : empty('None.'),
       doneFold(done.length, h('ul', { class: 'tasks' }, done.map(row)), 'task-done')], { wide: true, badge: open.length || null });
   }
 
   function ideasCard(d) {
     const items = arr(d.ideas);
     if (!items.length) return null; // nothing to show → no card
-    return card('lilac', '💡', 'Ideas', h('ul', { class: 'bullets' }, items.map((it) => {
-      const t = typeof it === 'string' ? it : pick(it, 'item', 'idea', 'text', 'title');
+    const row = (it) => {
+      const text = typeof it === 'string' ? it : pick(it, 'item', 'idea', 'text', 'title');
       const tag = typeof it === 'object' ? pick(it, 'tag', 'project') : '';
-      return h('li', null, clipped(t), tag ? h('span', { class: 'chip' }, '#', tag) : null);
-    })), { badge: items.length });
+      return h('li', null, clipped(text, 40), tag ? h('span', { class: 'chip' }, '#', tag) : null);
+    };
+    return card('lilac', '💡', 'Ideas', showAll('ideas-more', items, (xs) => h('ul', { class: 'bullets' }, xs.map(row)), 5), { badge: items.length });
   }
 
   /* ---------- money (all optional): bills · bills_summary · bills_outlook · subscriptions · decisions · automations · finance_tips ----------
@@ -350,14 +353,18 @@
     const list = soonRows.length ? h('ul', { class: 'm-list' }, soonRows.map(billLi)) : (laterRows.length ? null : empty(rows.length ? 'Nothing left to pay. 🎉' : 'No bills listed. 🎉'));
     const out = outlook.length ? h('div', { class: 'm-outlook' }, h('p', { class: 'm-h' }, '🔭 Outlook'), h('ul', { class: 'bullets' }, outlook.map((x) => h('li', null, clipped(x, 90))))) : null;
     const dueSoon = rows.filter((r) => r.soon).length;
+    const soonLi = (r) => h('li', { class: 'focus-li' + (r.key === 'overdue' ? ' overdue' : '') },
+      h('span', { class: 'focus-name' }, clipped(maskNum(pick(r.it, 'name', 'title', 'item') || 'Bill'), 32)),
+      h('span', { class: 'focus-amt' }, peso(r.amount)),
+      r.dt && r.dt.iso ? h('span', { class: `chip ${r.dt.cls}` }, r.key === 'overdue' && r.dt.days != null ? `${-r.dt.days}d overdue` : fmtDate(r.dt.iso, { day: 'numeric', month: 'short' })) : null);
     return card('peach', '💳', 'Bills', [
       rows.length || subs.length ? totals : null,
       overN ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `${overN} overdue · ${peso(overAmt)}`)) : null,
-      foldBox('m-bills-soon', soonRows.length ? `Due soon (${soonRows.length})` : 'Due soon', list, false),
-      foldBox('m-bills-all', laterRows.length ? `Other bills (${laterRows.length})` : 'Other bills', laterRows.length ? h('ul', { class: 'm-list' }, laterRows.map(billLi)) : null, false),
+      soonRows.length ? showAll('m-bills-soon', soonRows, (xs) => h('ul', { class: 'focus-list', id: 'c-duesoon-bills-m' }, xs.map(soonLi)), 5) : null,
+      foldBox('m-bills-all', laterRows.length ? `Other (${laterRows.length})` : 'Other', laterRows.length ? h('ul', { class: 'm-list' }, laterRows.map(billLi)) : null, false),
       doneFold(paid.length, h('ul', { class: 'm-list' }, paid.map(billLi)), 'bills-paid'),
       foldBox('m-outlook', outlook.length ? `Outlook (${outlook.length})` : 'Outlook', out, false),
-      foldBox('m-subs', subs.length ? `Subscriptions (${subs.length})` : 'Subscriptions', subs.length ? subsBlock(subs, st) : null, false),
+      foldBox('m-subs', subs.length ? `Subs (${subs.length}) · ${peso(st.active)}/mo` : 'Subs', subs.length ? subsBlock(subs, st) : null, false),
       sumLine,
       sum && pick(sum, 'note') ? h('details', { class: 'm-fold' }, h('summary', null, h('span', null, 'Note')), h('p', { class: 'small' }, clipped(pick(sum, 'note'), 140))) : null],
       { badge: dueSoon ? `${dueSoon} due soon` : open.length || null });
@@ -456,7 +463,9 @@
           h('span', { class: 'chip due-text' }, '↻ last run: ', lr ? (isNaN(lt) ? lr : `${fmtUpdated(lr)} · ${ago(Date.now() - lt)}`) : '—')));
     })) : empty('No automations listed.');
     const failed = rows.filter((r) => r.key === 'failed').length;
-    return card('aqua', '🤖', 'Automations', list, { badge: failed ? `🔴 ${failed} failed` : rows.length || null, sub: 'Denx’s scheduled runs' });
+    return card('aqua', '🤖', 'Auto', [
+      foldBox('m-automations-list', failed ? `${failed} failed · ${rows.length}` : `${rows.length} listed`, list, false)
+    ], { badge: failed ? `${failed} failed` : rows.length || null });
   }
 
   /* ---------- pay / free cash / debts (optional: income · balances · debts) ----------
@@ -633,7 +642,7 @@
       h('div', { class: 'm-top' }, h('strong', { class: 'm-name' }, `${k + 1}. ${x.name}`), h('span', { class: 'm-amt' }, peso(x.bal))),
       h('div', { class: 'm-meta' }, x.rate != null ? h('span', { class: 'chip m-over' }, `${fmtNum(x.rate)}% / yr`) : h('span', { class: 'chip m-neutral' }, 'rate ?'),
         x.min != null ? h('span', { class: 'chip' }, `min ${peso(x.min)}`) : null, k === 0 && (x.bal ?? 0) > 0 ? h('span', { class: 'chip m-paid' }, '🎯 extra cash goes here') : null))));
-    return card('rose', '⛰️', 'Debts', [tiles, prog, foldBox('m-debts-avalanche', 'Plan', [eta, list], false)], { badge: open.length || null });
+    return card('rose', '⛰️', 'Debts', [tiles, prog, foldBox('m-debts-avalanche', open.length ? `Plan · ${open.length}` : 'Plan', [eta, list], false)], { badge: open.length || null });
   }
 
   // Only render money cards whose key is present (keeps the board clean when the writer omits them).
@@ -691,8 +700,8 @@
       T(todayListCard, 'c-todo'), T(dueSoonCard, 'c-duesoon'),
       tag('more', 'c-hero')(safe(headerCard)), tag('more')(habitsCard), tag('more', 'c-taskings')(safe(taskingsCard)),
       ...(px.today || []).map(tag('more')), ...(fx.todayMid || []).map(tag('more')),
-      ...(fx.week || []).map(tag('week')), ...money(moneyCardsLate(d), () => 'week'),
-      ...money(moneyCards(d)), ...(px.money || []).map(tag('money')),
+      ...(fx.week || []).map(tag('week')),
+      ...money(moneyCards(d)), ...(px.money || []).map(tag('money')), ...money(moneyCardsLate(d)),
       ...(px.goals || []).map(tag('goals')), ...(fx.goals || []).map(tag('goals')),
       ...(fx.links || []).map(tag('links')), ...(fx.fitness || []).map(tag('fitness')), ...(fx.search || []).map(tag('search')),
       tag('more', 'c-ideas')(safe(ideasCard)), ...(fx.more || []).map(tag('more')),
@@ -705,7 +714,7 @@
   // Helpers for features.js (no data – functions only).
   const idTok = (k) => /gsis|pag_?ibig|philhealth/.test(String(k).toLowerCase().replace(/-/g, '_')) ||
     String(k).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z]+/).some((w) => ['tin', 'id', 'ids', 'account', 'accounts', 'acct', 'number', 'numbers', 'no'].includes(w));
-  window.DN = { maskNum, h, str, pick, arr, num, objs, fmtNum, card, empty, todayISO, isoDate, daysBetween, fmtDate, dueInfo, statusOf, hid, peso, moneyDate, billRows, subRows, idTok, rerender, doneFold, foldBox, clip, clipped, normT };
+  window.DN = { maskNum, h, str, pick, arr, num, objs, fmtNum, card, empty, todayISO, isoDate, daysBetween, fmtDate, dueInfo, statusOf, hid, peso, moneyDate, billRows, subRows, idTok, rerender, doneFold, foldBox, showAll, clip, clipped, normT };
 
   /* ---------- auth / data flow ---------- */
   async function fetchEnvelope() {
