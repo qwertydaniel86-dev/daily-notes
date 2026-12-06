@@ -131,7 +131,57 @@
     return h('details', { class: 'm-fold', id: id || null, open: open ? '' : null }, h('summary', null, h('span', null, title)), body);
   };
 
-  /* ---------- ✅ Today: schedule (today) + open to-dos + open reminders in one card; done items fold away ---------- */
+  /* ---------- Default Today view: four plain sections, no extra data ---------- */
+  function plainSec(id, title, body) {
+    return h('section', { class: 'plain-sec', id: id }, h('h2', null, title), body);
+  }
+  function focusTodayCard(d) {
+    const t = todayISO();
+    const sched = arr(d.today ?? d.schedule).map((it) => (typeof it === 'string' ? { item: it } : it)).filter((it) => it && typeof it === 'object');
+    const sText = (it) => pick(it, 'item', 'event', 'title', 'text');
+    const realTime = (tm) => (/^[\s—–\-·•.?]*$|^(?:n\/a|tbd|none|all[- ]day)$/i.test(tm || '') ? '' : tm);
+    const sNow = sched.filter((it) => { const iso = isoDate(it.date); return !iso || iso === t; });
+    const items = sNow.map((it) => h('li', null,
+      h('span', { class: 'plain-time' }, realTime(pick(it, 'time', 'when'))),
+      h('span', { class: 'plain-title' }, clipped(sText(it), 42))));
+    return plainSec('c-today', 'Today', items.length ? h('ul', { class: 'plain-list', id: 'c-today-list' }, items) : h('p', { class: 'plain-empty' }, 'Nothing scheduled.'));
+  }
+  function focusNextCard(d) {
+    const t = todayISO();
+    const sched = arr(d.today ?? d.schedule).map((it) => (typeof it === 'string' ? { item: it } : it)).filter((it) => it && typeof it === 'object');
+    const sText = (it) => pick(it, 'item', 'event', 'title', 'text');
+    const realTime = (tm) => (/^[\s—–\-·•.?]*$|^(?:n\/a|tbd|none|all[- ]day)$/i.test(tm || '') ? '' : tm);
+    const lines = [];
+    for (let i = 1; i <= 3; i++) {
+      const iso = addDay(t, i);
+      for (const it of sched.filter((x) => isoDate(x.date) === iso)) {
+        if (lines.length >= 5) break;
+        lines.push({ iso, it });
+      }
+      if (lines.length >= 5) break;
+    }
+    const items = lines.map(({ iso, it }) => h('li', null,
+      h('span', { class: 'plain-time' }, fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })),
+      h('span', { class: 'plain-title' }, realTime(pick(it, 'time', 'when')) ? realTime(pick(it, 'time', 'when')) + '  ' : '', clipped(sText(it), 36))));
+    return plainSec('c-next', 'Next 3 days', items.length ? h('ul', { class: 'plain-list', id: 'tl-next' }, items) : h('p', { class: 'plain-empty' }, 'Nothing coming up.'));
+  }
+  function focusBillsCard(d) {
+    const rows = billRows(d).filter((r) => r.key !== 'paid' && r.dt && r.dt.days != null && r.dt.days <= 7)
+      .sort((a, b) => (a.dt.days - b.dt.days) || a.i - b.i);
+    const items = rows.map((r) => h('li', null,
+      h('span', { class: 'plain-title' }, clipped(maskNum(pick(r.it, 'name', 'title', 'item') || 'Bill'), 32)),
+      h('span', { class: 'plain-amt' }, peso(r.amount)),
+      h('span', { class: 'plain-due' }, r.dt.iso ? fmtDate(r.dt.iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '')));
+    return plainSec('c-duesoon', 'Bills due', items.length ? h('ul', { class: 'plain-list', id: 'c-duesoon-bills' }, items) : h('p', { class: 'plain-empty' }, 'None in the next 7 days.'));
+  }
+  function focusDebtsCard(d) {
+    const debts = objs(scrub(d.debts), 'name').map((x) => num(x.balance ?? x.amount)).filter((n) => n != null && n > 0);
+    const total = debts.reduce((a, n) => a + n, 0);
+    const line = debts.length ? h('p', { class: 'plain-total', id: 'c-debts-total' }, peso(total) + ' left') : h('p', { class: 'plain-empty' }, 'None.');
+    return plainSec('c-debts', 'Debts', line);
+  }
+
+  /* ---------- Full Today list (to-dos + reminders) lives under More → Other ---------- */
   function todayListCard(d) {
     const F = window.Features && window.Features.ready() ? window.Features : null;
     const t = todayISO(), tk = ticks();
@@ -681,16 +731,18 @@
     const px = window.Progress ? window.Progress.cards(d) : { today: [], money: [], goals: [] };
     const habitsCard = window.Habits ? window.Habits.el() : null;
     const T = (fn, id) => tag('today', id)(safe(fn));
-    // Today = scannable top (today, next days, bills due, debts, reminders). More holds notes/ideas. Other tabs unchanged.
+    const Oth = (fn, id) => tag('other', id)(safe(fn));
+    // Default Today = four plain sections. Everything else is under More (Other / Week / Money / …).
     board.replaceChildren(...[
-      T(headerCard, 'c-hero'), tag('today')(habitsCard), T(todayListCard, 'c-todo'), T(dueSoonCard, 'c-duesoon'), T(taskingsCard, 'c-taskings'),
-      ...(px.today || []).map(tag('today')), ...(fx.todayMid || []).map(tag('today')),
+      T(focusTodayCard, 'c-today'), T(focusNextCard, 'c-next'), T(focusBillsCard, 'c-duesoon'), T(focusDebtsCard, 'c-debts'),
+      Oth(headerCard, 'c-hero'), tag('other')(habitsCard), Oth(todayListCard, 'c-todo'), Oth(taskingsCard, 'c-taskings'),
+      ...(px.today || []).map(tag('other')), ...(fx.todayMid || []).map(tag('other')),
       ...(fx.week || []).map(tag('week')), ...money(moneyCardsLate(d), () => 'week'),
       ...money(moneyCards(d)), ...(px.money || []).map(tag('money')),
       ...(px.goals || []).map(tag('goals')), ...(fx.goals || []).map(tag('goals')),
       ...(fx.links || []).map(tag('links')), ...(fx.fitness || []).map(tag('fitness')), ...(fx.search || []).map(tag('search')),
-      tag('more', 'c-ideas')(safe(ideasCard)), ...(fx.more || []).map(tag('more')),
-      ...[].concat(safe(extraCards)).map(tag('more')), ...(fx.todayEnd || []).map(tag('today'))].filter(Boolean));
+      tag('other', 'c-ideas')(safe(ideasCard)), ...(fx.more || []).map(tag('other')),
+      ...[].concat(safe(extraCards)).map(tag('other')), ...(fx.todayEnd || []).map(tag('other'))].filter(Boolean));
     $('updated').textContent = str(d.updated) ? '⟳ ' + fmtUpdated(str(d.updated)) : '';
     if (F) F.afterRender(d);
   }

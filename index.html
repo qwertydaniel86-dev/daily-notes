@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#fff7d6">
+<meta name="theme-color" content="#ffffff">
 <title>Daily Notes</title>
-<link rel="stylesheet" href="styles.css?v=focus1">
+<link rel="stylesheet" href="styles.css?v=plain1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -17,7 +17,6 @@
 <body>
 <main id="gate" class="gate" hidden>
   <form id="login" class="gate-card" autocomplete="off">
-    <div class="gate-emoji" aria-hidden="true">🔒📝</div>
     <h1>Daily Notes</h1>
     <p class="muted">Private. Enter your passphrase to unlock.</p>
     <label class="sr" for="pass">Passphrase</label>
@@ -30,12 +29,12 @@
 
 <div id="app" hidden>
   <header class="topbar">
-    <span class="brand">✦ Daily Notes</span>
+    <span class="brand">Daily Notes</span>
     <span class="top-actions">
       <span id="updated" class="muted small"></span>
-      <button id="sync-chip" class="ghost sync-chip" type="button" hidden>☁️</button>
-      <button id="refresh" class="ghost" type="button" title="Refresh">🔄</button>
-      <button id="lock" class="ghost" type="button" title="Lock &amp; forget this device">🔒 Lock</button>
+      <button id="sync-chip" class="ghost sync-chip" type="button" hidden>Sync</button>
+      <button id="refresh" class="ghost" type="button" title="Refresh">Refresh</button>
+      <button id="lock" class="ghost" type="button" title="Lock and forget this device">Lock</button>
     </span>
   </header>
   <nav id="secnav" class="secnav" aria-label="Sections" hidden></nav>
@@ -43,13 +42,13 @@
   <footer class="foot muted small">Encrypted at rest · decrypted only in this browser</footer>
 </div>
 <noscript><p class="gate-msg">JavaScript is required to unlock these notes.</p></noscript>
-<script src="config.js?v=focus1"></script>
-<script src="crypto.js?v=focus1"></script>
-<script src="habits.js?v=focus1"></script>
-<script src="edits-core.js?v=focus1"></script>
-<script src="features.js?v=focus1"></script>
-<script src="progress.js?v=focus1"></script>
-<script src="sync.js?v=focus1"></script>
-<script src="app.js?v=focus1"></script>
+<script src="config.js?v=plain1"></script>
+<script src="crypto.js?v=plain1"></script>
+<script src="habits.js?v=plain1"></script>
+<script src="edits-core.js?v=plain1"></script>
+<script src="features.js?v=plain1"></script>
+<script src="progress.js?v=plain1"></script>
+<script src="sync.js?v=plain1"></script>
+<script src="app.js?v=plain1"></script>
 </body>
 </html>

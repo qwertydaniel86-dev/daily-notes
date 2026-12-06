@@ -726,3 +726,71 @@ tr.ft-now>*{background:rgba(42,167,101,.18)}
 @media (max-width:699px){
   .dn-summary,.card#c-todo,.card#c-duesoon,.card#c-hero{width:100%}
 }
+
+
+/* ===== plain shell (second pass, Dec 2026): no color, shadow, icon, emoji or badge chrome ===== */
+:root{
+  --bg:#fff; --ink:#111; --muted:#555; --line:#ddd; --accent:#0b57d0;
+  --sun:transparent; --sky:transparent; --mint:transparent; --lav:transparent; --peach:transparent;
+  --rose:transparent; --lemon:transparent; --aqua:transparent; --lilac:transparent; --coral:transparent; --mist:transparent;
+  --red:#111; --amber:#111; --green:#111; --radius:0; --shadow:none;
+}
+html,body{background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5}
+body{background:#fff;min-height:100vh}
+button{border-radius:0;background:var(--accent);color:#fff;font-weight:600;padding:.55rem 1rem}
+button.ghost,button.tiny,button.tiny.ghost{background:none;color:var(--accent);border:0;border-radius:0;box-shadow:none;font-weight:600;padding:.35rem .15rem;text-decoration:underline;text-underline-offset:.15em}
+.gate{background:#fff}
+.gate-card{background:#fff;box-shadow:none;border-radius:0;border:1px solid var(--line);text-align:left}
+.gate-emoji{display:none}
+.gate-card input[type=password]{border-radius:0;border:1px solid #ccc}
+.gate-card input[type=password]:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.topbar{background:#fff;border-bottom:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.brand{font-weight:700;letter-spacing:0;font-size:1rem}
+#updated{display:none}
+.secnav,.morenav{position:sticky;z-index:4;display:flex;gap:.25rem;flex-wrap:wrap;background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--line);padding:.35rem 1.15rem;scrollbar-width:none;justify-content:flex-start}
+.secnav{top:3.05rem}
+.morenav{top:5.4rem}
+.secnav::-webkit-scrollbar,.morenav::-webkit-scrollbar{display:none}
+.sn-btn,.mn-btn{flex:0 0 auto;display:inline;background:none;color:#111;padding:.45rem .7rem .5rem;border-radius:0;font-weight:600;font-size:1rem;min-width:0;box-shadow:none}
+.sn-btn.on,.mn-btn.on{background:none;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.sn-i,.sn-dot,.card h2 .ico,.badge,.gate-emoji{display:none!important}
+.foot{color:var(--muted);border:0;box-shadow:none}
+.card,.card.wide,.card.hero,.habits{background:transparent!important;box-shadow:none!important;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:1.1rem 0;margin:0}
+.hero{background:none!important}
+.card h2{font-size:1rem;font-weight:700;margin:0 0 .6rem;gap:.3rem}
+.sub{color:var(--muted)}
+.chip{background:none;border-radius:0;padding:0;margin-left:.4rem;font-weight:500;color:var(--muted)}
+.chip.due-over,.due-over,.chip.due-soon,.due-soon{background:none!important;color:#111}
+.task{background:none;border-radius:0;border:0;box-shadow:none;padding:.4rem 0}
+.task.overdue{background:none;box-shadow:none}
+.wk-day,.wk-day.today,.m-item,.m-fold,.m-payday,.meter,.ob-item{background:none;box-shadow:none;border-radius:0}
+.wk-day.today{box-shadow:none;border:0;border-bottom:1px solid var(--line)}
+.bar{border-radius:0;background:#eee;box-shadow:none;height:8px}
+.bar>span{border-radius:0;background:var(--accent)}
+.bar.unknown{background:#eee}
+.m-stats .m-stat,.m-stat{background:none;border:0;border-radius:0;box-shadow:none}
+#app{background:#fff}
+.board{max-width:42rem;padding:1.1rem 1.25rem 2.5rem}
+@media (min-width:700px){
+  .board{columns:auto;padding:1.25rem 1.5rem 3rem}
+  .card.wide{column-span:none}
+}
+
+/* Default Today: one column, four plain sections, generous space */
+.board[data-view="today"]{display:block!important;max-width:26rem;margin:0 auto;padding:1.6rem 1.25rem 3rem}
+.plain-sec{margin:0 0 2.1rem;padding:0;border:0;background:none}
+.plain-sec h2{margin:0 0 .7rem;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555;border:0}
+.plain-list{list-style:none;margin:0;padding:0}
+.plain-list li{display:flex;align-items:baseline;gap:.85rem;padding:.4rem 0;line-height:1.45;border:0}
+.plain-time{flex:0 0 5.4rem;color:#555;font-variant-numeric:tabular-nums}
+.plain-title{flex:1 1 auto;min-width:0}
+.plain-amt{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plain-due{flex:0 0 5.8rem;text-align:right;color:#555;font-variant-numeric:tabular-nums}
+.plain-empty,.plain-total{margin:0;padding:.15rem 0}
+.plain-total{font-size:1.15rem;font-weight:600}
+
+/* Flatten leftover decorative panels in More */
+.m-fold{background:none;border-radius:0;border-top:1px solid var(--line);padding:.2rem 0}
+.ft-now,.wk-day.today,.m-item.soon{background:none;box-shadow:none}
+.habits .tabs button,.seg button{border-radius:0;background:none;color:#111}
+.habits .tabs button.on,.seg button.on{background:none;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}

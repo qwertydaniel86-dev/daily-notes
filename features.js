@@ -683,33 +683,65 @@
   }
 
   /* ================= section nav ================= */
-  const SECTIONS = [['today', '🏠', 'Today'], ['week', '🗓️', 'Week'], ['money', '💰', 'Money'], ['goals', '🎯', 'Goals'], ['links', '🔗', 'Links'], ['fitness', '💪', 'Fitness'], ['more', '📁', 'More'], ['search', '🔍', 'Search']];
-  const ALIAS = { health: 'goals' }; // old deep links (#health) → the read-only Health card now lives on Goals
+  const SECTIONS = [['today', 'Today'], ['more', 'More']];
+  const PANES = [['other', 'Other'], ['week', 'Week'], ['money', 'Money'], ['goals', 'Goals'], ['links', 'Links'], ['fitness', 'Fitness'], ['search', 'Search']];
+  const ALIAS = { health: 'goals', ideas: 'other', quick_notes: 'other', todo: 'other', reminders: 'other', habits: 'other' };
+  let pane = 'other';
+  const isPane = (k) => PANES.some((p) => p[0] === k);
   function navEl() {
     const nav = document.getElementById('secnav');
     if (!nav) return null;
-    if (!nav.childElementCount) nav.append(...SECTIONS.map(([k, ico, l]) => D().h('button', { type: 'button', 'data-sec': k, class: 'sn-btn', onclick: () => { go(k); window.scrollTo({ top: 0 }); if (k === 'search') setTimeout(() => { const q = document.getElementById('sr-q'); if (q) q.focus(); }, 50); } },
-      h2(ico), D().h('span', { class: 'sn-l' }, l), D().h('span', { class: 'sn-dot', hidden: true }))));
+    if (!nav.childElementCount) nav.append(...SECTIONS.map(([k, l]) => D().h('button', { type: 'button', 'data-sec': k, class: 'sn-btn', onclick: () => { go(k); window.scrollTo({ top: 0 }); } },
+      D().h('span', { class: 'sn-l' }, l))));
     nav.hidden = false;
+    moreNavEl();
     return nav;
   }
-  const h2 = (ico) => D().h('span', { class: 'sn-i', 'aria-hidden': 'true' }, ico);
+  function moreNavEl() {
+    let nav = document.getElementById('morenav');
+    if (!nav) {
+      nav = D().h('nav', { id: 'morenav', class: 'morenav', 'aria-label': 'More sections', hidden: true });
+      const sec = document.getElementById('secnav');
+      if (sec && sec.parentNode) sec.after(nav);
+      else (document.getElementById('app') || document.body).append(nav);
+    }
+    if (!nav.childElementCount) nav.append(...PANES.map(([k, l]) => D().h('button', { type: 'button', 'data-pane': k, class: 'mn-btn', onclick: () => { go(k); window.scrollTo({ top: 0 }); if (k === 'search') setTimeout(() => { const q = document.getElementById('sr-q'); if (q) q.focus(); }, 50); } }, l)));
+    return nav;
+  }
   function go(sec) {
     sec = ALIAS[sec] || sec;
-    if (!SECTIONS.some((s) => s[0] === sec)) sec = 'today';
-    view = sec;
-    try { history.replaceState(null, '', sec === 'today' ? location.pathname + location.search : '#' + sec); } catch { /* file:// etc */ }
+    let main, p;
+    if (sec === 'today') { main = 'today'; p = ''; }
+    else if (sec === 'more') { main = 'more'; p = isPane(pane) ? pane : 'other'; }
+    else if (isPane(sec)) { main = 'more'; p = sec; }
+    else { main = 'today'; p = ''; sec = 'today'; }
+    view = sec === 'more' ? (p || 'more') : sec;
+    pane = p || pane;
+    try { history.replaceState(null, '', main === 'today' ? location.pathname + location.search : '#' + (p && p !== 'other' ? p : 'more')); } catch { /* file:// etc */ }
     const board = document.getElementById('board');
     if (board) {
       const old = document.getElementById('c-empty-sec'); if (old) old.remove();
-      board.dataset.view = sec;
+      board.dataset.view = main;
+      board.dataset.pane = p || '';
       let shown = 0;
-      for (const el of board.children) { el.hidden = (el.dataset.sec || 'today') !== sec; if (!el.hidden) shown++; }
-      if (!shown) { const ph = D().card('mist', '🌿', 'Nothing here yet', D().empty('No data for this section in notes.json yet – see README “For Denx”.')); ph.id = 'c-empty-sec'; ph.dataset.sec = sec; board.append(ph); }
+      for (const el of board.children) {
+        const want = main === 'today' ? 'today' : (p || 'other');
+        el.hidden = (el.dataset.sec || 'today') !== want;
+        if (!el.hidden) shown++;
+      }
+      if (!shown) {
+        const ph = D().h('p', { class: 'plain-empty', id: 'c-empty-sec' }, 'Nothing here yet.');
+        ph.dataset.sec = p || main; board.append(ph);
+      }
     }
     layout();
     const nav = document.getElementById('secnav');
-    if (nav) nav.querySelectorAll('.sn-btn').forEach((b) => { const on = b.dataset.sec === sec; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    if (nav) nav.querySelectorAll('.sn-btn').forEach((b) => { const on = b.dataset.sec === main; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    const mn = moreNavEl();
+    if (mn) {
+      mn.hidden = main !== 'more';
+      mn.querySelectorAll('.mn-btn').forEach((b) => { const on = b.dataset.pane === (p || 'other'); b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    }
   }
   /* ================= masonry layout: CSS grid + row spans measured here (gap-free at any width) ================= */
   const ROW = 4; let ro = null, rafL = 0, lastCols = 0;
@@ -737,6 +769,11 @@
   function layout() {
     const board = document.getElementById('board');
     if (!board || !window.getComputedStyle) return;
+    if (board.dataset.view === 'today') {
+      board.classList.remove('masonry');
+      Array.from(board.children).forEach((el) => { el.style.minHeight = ''; el.style.gridColumn = ''; el.style.gridRow = ''; });
+      return;
+    }
     const cols = colsOf(board);
     const vis = Array.from(board.children).filter((el) => !el.hidden);
     const spans = vis.map((el) => {
