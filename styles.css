@@ -710,3 +710,19 @@ tr.ft-now>*{background:rgba(42,167,101,.18)}
 .ft-wk-notes{margin-top:.3rem}
 .ft-wk-note{margin:.2rem 0}
 .ft-pnotes{margin-top:.4rem}
+
+/* ===== focus layout (Today summary + collapsed secondary) ===== */
+.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:bottom}
+.dn-summary h2{font-size:1.12rem}
+.tl-next .time{font-weight:700;color:var(--muted);min-width:5.6rem;display:inline-block}
+.focus-list{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.focus-li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem .6rem;background:rgba(255,255,255,.62);border-radius:12px;padding:.4rem .6rem}
+.focus-li.overdue{background:#ffe9e7}
+.focus-name{font-weight:700;flex:1 1 8rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focus-amt{font-weight:800;margin-left:auto}
+.focus-debts{margin:.45rem 0 0;font-size:.92rem}
+.task-notes{display:block;overflow:hidden;text-overflow:ellipsis}
+#c-duesoon .tiny.ghost,#c-duesoon .focus-debts .tiny{margin-left:.2rem}
+@media (max-width:699px){
+  .dn-summary,.card#c-todo,.card#c-duesoon,.card#c-hero{width:100%}
+}

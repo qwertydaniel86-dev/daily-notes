@@ -240,12 +240,16 @@
     const accts = Object.entries(fl.accts).sort((a, b) => (b[1].in + b[1].out) - (a[1].in + a[1].out));
     const acctEl = accts.length ? h('table', { class: 'hl-tbl tx-acct' }, h('thead', null, h('tr', null, h('th', null, 'Account'), h('th', null, 'In'), h('th', null, 'Out'), h('th', null, 'Net'))),
       h('tbody', null, accts.map(([k, a]) => h('tr', null, h('td', null, k), h('td', { class: 'm-num' }, peso(a.in)), h('td', { class: 'm-num' }, peso(a.out)), h('td', { class: 'm-num' + (a.in - a.out < 0 ? ' neg' : '') }, (a.in - a.out < 0 ? '−' : '') + peso(Math.abs(a.in - a.out))))))) : null;
+    const recent = list.slice(0, 3), rest = list.slice(3, 25);
+    const fold = D().foldBox;
     const body = [h('p', { class: 'm-h' }, `📅 ${mName}`), tiles,
-      catEl ? [h('p', { class: 'm-h' }, '🧾 Spending by category'), catEl] : null,
-      acctEl ? [h('p', { class: 'm-h' }, '🏦 Per account'), acctEl] : null,
       h('div', { class: 'row-btns' }, h('p', { class: 'm-h' }, '🕒 Recent'), canEdit ? h('button', { type: 'button', class: 'tiny', id: 'txm-add', onclick: () => { const cl = sheet('💸 Log money', txForm(d, null, () => cl(), 'txn'), 'tx-sheet'); } }, '＋ Log money') : null),
-      list.length ? h('ul', { class: 'tx-list' }, list.slice(0, 25).map((x) => txRow(d, x, canEdit))) : empty('No money logged yet — use 📝 Update → Money on Today.'),
-      list.length > 25 ? h('p', { class: 'small muted' }, `${list.length - 25} older entries not shown`) : null,
+      recent.length ? h('ul', { class: 'tx-list' }, recent.map((x) => txRow(d, x, canEdit))) : empty('No money logged yet — use 📝 Update → Money on Today.'),
+      fold ? fold('m-tx-more', rest.length || catEl || acctEl ? `More of this month (${list.length} logged)` : 'More of this month', [
+        catEl ? [h('p', { class: 'm-h' }, '🧾 Spending by category'), catEl] : null,
+        acctEl ? [h('p', { class: 'm-h' }, '🏦 Per account'), acctEl] : null,
+        rest.length ? h('ul', { class: 'tx-list' }, rest.map((x) => txRow(d, x, canEdit))) : null,
+        list.length > 25 ? h('p', { class: 'small muted' }, `${list.length - 25} older entries not shown`) : null], false) : null,
       h('p', { class: 'small muted' }, 'From your own log (and Denx’s receipts) – not a bank statement. Account names only.')];
     return card('aqua', '📒', 'Money log', body, { wide: true, badge: mon.length ? `${mon.length} this month` : null, sub: 'Money · expenses, bills, transfers and income you logged' });
   }

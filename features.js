@@ -291,9 +291,9 @@
     const nW = wk.length + doneUniq.length;
     const body = [tiles,
       nW ? h('details', { class: 'm-fold', id: 'rv-wins' }, h('summary', null, h('span', null, `🏆 Wins & done this week (${nW})`)),
-        h('ul', { class: 'rv-wins' }, wk.map((w) => h('li', null, '🏆 ', w.text, w.iso ? h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)) : null)),
+        h('ul', { class: 'rv-wins' }, wk.map((w) => h('li', null, '🏆 ', D().clipped ? D().clipped(w.text, 90) : w.text, w.iso ? h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)) : null)),
           doneUniq.map((x) => h('li', { class: 'rv-done' }, x.ico, ' ', x.text, x.local ? h('span', { class: 'chip local' }, '✎ this device') : null)))) : D().empty('Log a win — small ones count. 🌱'),
-      older.length ? h('details', { class: 'm-fold' }, h('summary', null, h('span', null, `Earlier wins (${older.length})`)), h('ul', { class: 'bullets' }, older.slice(0, 20).map((w) => h('li', null, w.text, h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)))))) : null,
+      older.length ? h('details', { class: 'm-fold', id: 'rv-wins-earlier' }, h('summary', null, h('span', null, `Earlier wins (${older.length})`)), h('ul', { class: 'bullets' }, older.slice(0, 20).map((w) => h('li', null, D().clipped ? D().clipped(w.text, 90) : w.text, h('span', { class: 'muted small' }, ' · ' + fmtD(w.iso)))))) : null,
       wr ? sec('✨ Highlights', lines(wr.highlights)) : null, wr ? sec('📘 Lessons', lines(wr.lessons)) : null, wr ? sec('🎯 Next focus', lines(wr.next_focus)) : null];
     return card('lav', '🏆', 'Weekly review', body, { sub: `${wr && D().str(wr.week) ? D().str(wr.week) + ' · ' : ''}${fmtD(ws, { weekday: undefined })} – ${fmtD(we, { weekday: undefined })}` });
   }
@@ -402,9 +402,9 @@
     const { h, card, objs, pick } = D();
     const xs = objs(d.quick_notes, 'text').filter((x) => pick(x, 'text', 'note', 'item') && !x.done).slice().reverse();
     if (!xs.length) return null;
-    const li = (x) => h('li', null, pick(x, 'text', 'note', 'item'), isoOf(x.date) ? h('span', { class: 'muted small' }, ' · ' + fmtD(isoOf(x.date))) : null, localChip(x));
+    const li = (x) => h('li', null, (D().clipped ? D().clipped(pick(x, 'text', 'note', 'item'), 90) : pick(x, 'text', 'note', 'item')), isoOf(x.date) ? h('span', { class: 'muted small' }, ' · ' + fmtD(isoOf(x.date))) : null, localChip(x));
     return card('lilac', '🗒️', 'Notes', [h('ul', { class: 'bullets' }, xs.slice(0, 4).map(li)),
-      xs.length > 4 ? h('details', { class: 'm-fold' }, h('summary', null, h('span', null, `Older notes (${xs.length - 4})`)), h('ul', { class: 'bullets' }, xs.slice(4).map(li))) : null], { badge: xs.length });
+      xs.length > 4 ? h('details', { class: 'm-fold', id: 'qn-older' }, h('summary', null, h('span', null, `Older notes (${xs.length - 4})`)), h('ul', { class: 'bullets' }, xs.slice(4).map(li))) : null], { badge: xs.length });
   }
 
   /* ================= Links (notes.json `links` + phone edits via the Outbox) ================= */
@@ -515,7 +515,7 @@
       if (hs.ratio) body.push(h('tr', { class: 'ft-wk-ratio' }, h('th', { scope: 'row' }, 'V-taper ratio', h('span', { class: 'ft-unit' }, ' shoulders ÷ waist')),
         ...dcols.map((c) => h('td', { class: 'ft-wk-d' }, dash(hs.ratio[c[1]]))), ...hs.ratio.cells.map((c) => h('td', null, dash(c)))));
       const moved = hs.weeks.filter((w) => w.moved.length);
-      return h('div', { class: 'ft-wklog', id: 'ft-wklog' }, h('h4', { class: 'ft-h4' }, 'Weekly log'),
+      return h('div', { class: 'ft-wklog', id: 'ft-wklog' },
         h('p', { class: 'small muted ft-note' }, cm ? `Week ${cm.last} compared with ${one ? 'Week ' + cm.first : 'Week ' + cm.first + ' and Week ' + cm.prev}. Swipe sideways for more weeks.` : 'First week logged – changes show from the second week.'),
         h('div', { class: 'ft-wk-wrap' }, h('table', { class: 'hl-tbl ft-tbl ft-wk' }, h('thead', null, h('tr', null, head)), h('tbody', null, body))),
         moved.length ? h('p', { class: 'small muted ft-note ft-wk-legend' }, '† tape placement changed – ' + moved.map((w) => `Week ${w.week}: ${w.moved.join(', ')}`).join('; ') + '. Compare those cells with care.') : null,
@@ -548,7 +548,7 @@
           rt.gap ? h('p', { class: 'small muted ft-ratio-gap' }, `Gap ${rt.gap}. Shoulders needed at the current waist: ${rt.needShoulders}${rt.unit ? ' ' + rt.unit : ''}.`) : null) : null,
         ph.rows.length ? h('div', { class: 'ft-tblwrap' }, h('table', { class: 'hl-tbl ft-tbl ft-phys' }, h('thead', null, h('tr', null, ['Measure', 'Now', 'Target', 'Gap'].map((c) => h('th', { scope: 'col' }, c)))),
           h('tbody', null, ph.rows.map((r) => h('tr', null, h('th', { scope: 'row' }, r.label, r.unit ? h('span', { class: 'ft-unit' }, ' ' + r.unit) : null), h('td', null, dash(r.current)), h('td', null, dash(r.target)), h('td', { class: 'ft-gap' }, dash(r.gap))))))) : null,
-        weeklyLog(ph.history),
+        fold('wklog', 'Weekly log', ph.history && ph.history.weeks ? `${ph.history.weeks.length} weeks` : '', [weeklyLog(ph.history)], false),
         ph.emphasis.length ? h('div', { class: 'ft-alts' }, h('span', { class: 'ft-k' }, 'Training emphasis'), ul(ph.emphasis, 'ft-emph')) : null,
         ph.notes.length ? h('div', { class: 'ft-pnotes' }, ph.notes.map(note)) : null], true));
     }
@@ -556,7 +556,7 @@
     secs.push(fold('food', 'Daily food schedule', m.meals.length ? `${m.meals.length} meals` : '', [note(m.dietNote), ...m.meals.map((x) => h('div', { class: 'ft-meal' }, h('h4', { class: 'ft-h4' }, x.name), ul(x.items))), note(m.riceNote)], true));
     // section 4: weekly viand rotation + canned alternatives + sodium note
     secs.push(fold('viands', 'Weekly viand rotation', '', [m.viands.length ? table('ft-viands', ['Day', 'Lunch'], m.viands.map((v) => [v.day, v.lunch]), hotV) : null,
-      m.viandAlts.length ? h('div', { class: 'ft-alts' }, h('span', { class: 'ft-k' }, 'Canned alternatives'), ul(m.viandAlts)) : null, note(m.viandNote)], true));
+      m.viandAlts.length ? h('div', { class: 'ft-alts' }, h('span', { class: 'ft-k' }, 'Canned alternatives'), ul(m.viandAlts)) : null, note(m.viandNote)], false));
     // section 5: daily nutrition habits – a plain reference list (nothing to tick)
     secs.push(fold('habits', 'Daily nutrition habits', '', [ul(m.habits, 'ft-habits'), note(m.habitsNote)], false));
     // section 6: weekly training split + rules
@@ -683,7 +683,7 @@
   }
 
   /* ================= section nav ================= */
-  const SECTIONS = [['today', '🏠', 'Today'], ['week', '🗓️', 'Week'], ['money', '💰', 'Money'], ['goals', '🎯', 'Goals'], ['links', '🔗', 'Links'], ['fitness', '💪', 'Fitness'], ['search', '🔍', 'Search']];
+  const SECTIONS = [['today', '🏠', 'Today'], ['week', '🗓️', 'Week'], ['money', '💰', 'Money'], ['goals', '🎯', 'Goals'], ['links', '🔗', 'Links'], ['fitness', '💪', 'Fitness'], ['more', '📁', 'More'], ['search', '🔍', 'Search']];
   const ALIAS = { health: 'goals' }; // old deep links (#health) → the read-only Health card now lives on Goals
   function navEl() {
     const nav = document.getElementById('secnav');
@@ -773,7 +773,8 @@
     const safe = (fn, id) => { try { const el = fn(d); if (el) el.id = id; return el; } catch (e) { console.error(e); return null; } };
     return {
       todayEnd: [ready() && (pending() || lockedOld || clearedNote) ? safe(outboxCard, 'c-outbox') : null],
-      todayMid: [safe(quickNotesCard, 'c-quick_notes')],
+      todayMid: [],
+      more: [safe(quickNotesCard, 'c-quick_notes')],
       week: [safe(weekCard, 'c-week'), safe(reviewCard, 'c-review')],
       goals: [safe(healthCard, 'c-health')],
       links: [safe(linksCard, 'c-links')],
