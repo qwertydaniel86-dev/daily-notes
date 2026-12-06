@@ -131,57 +131,7 @@
     return h('details', { class: 'm-fold', id: id || null, open: open ? '' : null }, h('summary', null, h('span', null, title)), body);
   };
 
-  /* ---------- Default Today view: four plain sections, no extra data ---------- */
-  function plainSec(id, title, body) {
-    return h('section', { class: 'plain-sec', id: id }, h('h2', null, title), body);
-  }
-  function focusTodayCard(d) {
-    const t = todayISO();
-    const sched = arr(d.today ?? d.schedule).map((it) => (typeof it === 'string' ? { item: it } : it)).filter((it) => it && typeof it === 'object');
-    const sText = (it) => pick(it, 'item', 'event', 'title', 'text');
-    const realTime = (tm) => (/^[\s—–\-·•.?]*$|^(?:n\/a|tbd|none|all[- ]day)$/i.test(tm || '') ? '' : tm);
-    const sNow = sched.filter((it) => { const iso = isoDate(it.date); return !iso || iso === t; });
-    const items = sNow.map((it) => h('li', null,
-      h('span', { class: 'plain-time' }, realTime(pick(it, 'time', 'when'))),
-      h('span', { class: 'plain-title' }, clipped(sText(it), 42))));
-    return plainSec('c-today', 'Today', items.length ? h('ul', { class: 'plain-list', id: 'c-today-list' }, items) : h('p', { class: 'plain-empty' }, 'Nothing scheduled.'));
-  }
-  function focusNextCard(d) {
-    const t = todayISO();
-    const sched = arr(d.today ?? d.schedule).map((it) => (typeof it === 'string' ? { item: it } : it)).filter((it) => it && typeof it === 'object');
-    const sText = (it) => pick(it, 'item', 'event', 'title', 'text');
-    const realTime = (tm) => (/^[\s—–\-·•.?]*$|^(?:n\/a|tbd|none|all[- ]day)$/i.test(tm || '') ? '' : tm);
-    const lines = [];
-    for (let i = 1; i <= 3; i++) {
-      const iso = addDay(t, i);
-      for (const it of sched.filter((x) => isoDate(x.date) === iso)) {
-        if (lines.length >= 5) break;
-        lines.push({ iso, it });
-      }
-      if (lines.length >= 5) break;
-    }
-    const items = lines.map(({ iso, it }) => h('li', null,
-      h('span', { class: 'plain-time' }, fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })),
-      h('span', { class: 'plain-title' }, realTime(pick(it, 'time', 'when')) ? realTime(pick(it, 'time', 'when')) + '  ' : '', clipped(sText(it), 36))));
-    return plainSec('c-next', 'Next 3 days', items.length ? h('ul', { class: 'plain-list', id: 'tl-next' }, items) : h('p', { class: 'plain-empty' }, 'Nothing coming up.'));
-  }
-  function focusBillsCard(d) {
-    const rows = billRows(d).filter((r) => r.key !== 'paid' && r.dt && r.dt.days != null && r.dt.days <= 7)
-      .sort((a, b) => (a.dt.days - b.dt.days) || a.i - b.i);
-    const items = rows.map((r) => h('li', null,
-      h('span', { class: 'plain-title' }, clipped(maskNum(pick(r.it, 'name', 'title', 'item') || 'Bill'), 32)),
-      h('span', { class: 'plain-amt' }, peso(r.amount)),
-      h('span', { class: 'plain-due' }, r.dt.iso ? fmtDate(r.dt.iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '')));
-    return plainSec('c-duesoon', 'Bills due', items.length ? h('ul', { class: 'plain-list', id: 'c-duesoon-bills' }, items) : h('p', { class: 'plain-empty' }, 'None in the next 7 days.'));
-  }
-  function focusDebtsCard(d) {
-    const debts = objs(scrub(d.debts), 'name').map((x) => num(x.balance ?? x.amount)).filter((n) => n != null && n > 0);
-    const total = debts.reduce((a, n) => a + n, 0);
-    const line = debts.length ? h('p', { class: 'plain-total', id: 'c-debts-total' }, peso(total) + ' left') : h('p', { class: 'plain-empty' }, 'None.');
-    return plainSec('c-debts', 'Debts', line);
-  }
-
-  /* ---------- Full Today list (to-dos + reminders) lives under More → Other ---------- */
+  /* ---------- ✅ Today: schedule (today) + open to-dos + open reminders in one card; done items fold away ---------- */
   function todayListCard(d) {
     const F = window.Features && window.Features.ready() ? window.Features : null;
     const t = todayISO(), tk = ticks();
@@ -220,22 +170,29 @@
     };
     const remLi = (r) => h('li', { class: 'rem-it' + (r.di && r.di.overdue ? ' overdue' : '') + (r.done ? ' done' : '') },
       h('span', { class: 'rem-t' }, '🔔 ', clipped(r.label), localMark(r.it), r.di && !r.done ? h('span', { class: `chip ${r.di.cls}` }, r.di.overdue ? '⚠️ ' : '', r.di.label) : null));
-    const schedLi = (it) => h('li', null, h('span', { class: 'time' }, realTime(pick(it, 'time', 'when')) || '•'), h('span', null, clipped(sText(it)), pick(it, 'where', 'location', 'place') ? h('span', { class: 'muted small' }, ` 📍 ${clip(pick(it, 'where', 'location', 'place'), 28)}`) : null, localMark(it)));
-    const nextLi = ({ iso, its }) => its.map((it) => h('li', null,
+    const schedLi = (it) => h('li', null, h('span', { class: 'time' }, realTime(pick(it, 'time', 'when')) || '•'), h('span', null, clipped(sText(it), 40), localMark(it)));
+    const nextLi = ({ iso, it }) => h('li', null,
       h('span', { class: 'time' }, fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })),
-      h('span', null, realTime(pick(it, 'time', 'when')) ? realTime(pick(it, 'time', 'when')) + ' · ' : '', clipped(sText(it)), localMark(it))));
+      h('span', null, realTime(pick(it, 'time', 'when')) ? realTime(pick(it, 'time', 'when')) + ' · ' : '', clipped(sText(it), 36), localMark(it)));
     const openT = todos.filter((x) => !x.done).sort(byDue), doneT = todos.filter((x) => x.done);
     const openR = rems.filter((r) => !r.done).sort(byDue), doneR = rems.filter((r) => r.done);
     const doneAll = doneT.length + doneR.length;
+    const nextLines = [];
+    for (const { iso, its } of nextDays) {
+      for (const it of its) { if (nextLines.length >= 4) break; nextLines.push({ iso, it }); }
+      if (nextLines.length >= 4) break;
+    }
     const sub = (title, el) => [h('p', { class: 'm-h tl-h' }, title), el];
     const body = [
       sNow.length ? sub('🗓️ Schedule', h('ul', { class: 'sched' }, sNow.map(schedLi))) : null,
-      nextDays.length ? sub('➡️ Next few days', h('ul', { class: 'sched tl-next', id: 'tl-next' }, nextDays.flatMap(nextLi))) : null,
-      sub('✅ To-do', openT.length ? h('ul', { class: 'checks' }, openT.map(todoLi)) : empty('All clear — nothing open. ✨')),
-      openR.length ? sub('🔔 Reminders', h('ul', { class: 'bullets rem' }, openR.map(remLi))) : null,
+      nextLines.length ? sub('➡️ Next', h('ul', { class: 'sched tl-next', id: 'tl-next' }, nextLines.map(nextLi))) : null,
+      sub('✅ To-do', openT.length ? h('ul', { class: 'checks' }, openT.slice(0, 3).map(todoLi)) : empty('None.')),
+      openT.length > 3 ? foldBox('todo-more', `More (${openT.length - 3})`, h('ul', { class: 'checks' }, openT.slice(3).map(todoLi)), false) : null,
+      openR.length ? sub('🔔 Reminders', h('ul', { class: 'bullets rem' }, openR.slice(0, 3).map(remLi))) : null,
+      openR.length > 3 ? foldBox('rem-more', `More (${openR.length - 3})`, h('ul', { class: 'bullets rem' }, openR.slice(3).map(remLi)), false) : null,
       doneFold(doneAll, [doneT.length ? h('ul', { class: 'checks' }, doneT.slice().reverse().slice(0, 15).map(todoLi)) : null,
         doneR.length ? h('ul', { class: 'bullets rem' }, doneR.map(remLi)) : null], 'todo-done')];
-    const el = card('mint', '✅', 'Today', body, { wide: true, badge: (openT.length + openR.length) || null, sub: 'Schedule · next days · to-dos · reminders' });
+    const el = card('mint', '✅', 'Today', body, { wide: true, badge: (openT.length + openR.length) || null });
     el.classList.add('dn-summary');
     return el;
   }
@@ -248,18 +205,16 @@
       .filter((x) => x.bal != null && x.bal > 0);
     const debtSum = debts.reduce((a, x) => a + x.bal, 0);
     if (!rows.length && !debts.length) return null;
-    const goMoney = (id) => (e) => { e.preventDefault(); if (window.Features && window.Features.go) { window.Features.go('money'); const el = id && document.getElementById(id); if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); } };
     const billLi = (r) => h('li', { class: 'focus-li' + (r.key === 'overdue' ? ' overdue' : '') },
-      h('span', { class: 'focus-name' }, clipped(pick(r.it, 'name', 'title', 'item') || '(bill)', 36)),
+      h('span', { class: 'focus-name' }, clipped(maskNum(pick(r.it, 'name', 'title', 'item') || 'Bill'), 32)),
       h('span', { class: 'focus-amt' }, peso(r.amount)),
-      r.dt ? h('span', { class: `chip ${r.dt.cls}` }, r.key === 'overdue' ? '⚠️ ' : '', r.dt.label || r.dt.text) : null);
+      r.dt && r.dt.iso ? h('span', { class: `chip ${r.dt.cls}` }, r.key === 'overdue' && r.dt.days != null ? `${-r.dt.days}d overdue` : fmtDate(r.dt.iso, { day: 'numeric', month: 'short' })) : null);
+    const shown = rows.slice(0, 4), rest = rows.slice(4);
     const body = [
-      rows.length ? [h('p', { class: 'm-h' }, '💳 Bills due'), h('ul', { class: 'focus-list', id: 'c-duesoon-bills' }, rows.slice(0, 6).map(billLi)),
-        rows.length > 6 ? h('p', { class: 'small muted' }, `${rows.length - 6} more on 💰 Money`) : null] : null,
-      debts.length ? h('p', { class: 'focus-debts' }, '⛰️ ', h('strong', null, `${debts.length} debt${debts.length > 1 ? 's' : ''}`),
-        ' · ', peso(debtSum), ' left · ', h('button', { type: 'button', class: 'tiny ghost', onclick: goMoney('m-debts') }, 'Open Money')) : null,
-      rows.length ? h('p', { class: 'small muted' }, h('button', { type: 'button', class: 'tiny ghost', onclick: goMoney('m-bills') }, 'Full bills list on Money')) : null];
-    const el = card('peach', '📌', 'Due soon', body, { wide: true, badge: (rows.filter((r) => r.key === 'overdue' || r.soon).length) || rows.length || debts.length || null, sub: 'Bills in the next 7 days · debts' });
+      shown.length ? h('ul', { class: 'focus-list', id: 'c-duesoon-bills' }, shown.map(billLi)) : null,
+      foldBox('c-duesoon-more', rest.length ? `${rest.length} more` : '', rest.length ? h('ul', { class: 'focus-list' }, rest.map(billLi)) : null, false),
+      debts.length ? h('p', { class: 'focus-debts', id: 'c-duesoon-debts' }, 'Debts · ', h('strong', null, peso(debtSum) + ' left')) : null];
+    const el = card('peach', '📌', 'Due soon', body, { wide: true, badge: (rows.filter((r) => r.key === 'overdue' || r.soon).length) || rows.length || debts.length || null });
     el.classList.add('dn-summary');
     return el;
   }
@@ -369,11 +324,11 @@
     const monthName = new Date(t + 'T12:00:00+08:00').toLocaleDateString('en-GB', { timeZone: TZ, month: 'long' });
     const stat = (cls, label, v) => h('div', { class: `m-stat ${cls}` }, h('span', { class: 'm-stat-v' }, peso(v)), h('span', { class: 'm-stat-l' }, label));
     const totals = h('div', { class: 'm-stats' },
-      stat('m-unpaid', `⏳ Unpaid · ${monthName}`, tot.unpaid),
-      stat('m-paid', `✅ Paid · ${monthName}`, tot.paid),
-      tot.unver ? stat('m-unver', '❔ Unverified', tot.unver) : null,
-      tot.other ? stat('m-neutral', '• Other status', tot.other) : null,
-      subs.length ? stat('m-gross', '🔁 Subscriptions / mo', st.active) : null);
+      stat('m-unpaid', 'Unpaid', tot.unpaid),
+      stat('m-paid', 'Paid', tot.paid),
+      tot.unver ? stat('m-unver', 'Unverified', tot.unver) : null,
+      tot.other ? stat('m-neutral', 'Other', tot.other) : null,
+      subs.length ? stat('m-gross', 'Subs / mo', st.active) : null);
     const mt = sum ? num(sum.month_total ?? sum.total) : null;
     const forOther = sum && /^\d{4}-\d{2}/.test(str(sum.month)) && str(sum.month).slice(0, 7) !== month;
     const sumLine = sum && mt != null ? h('p', { class: 'm-sumline' }, h('strong', null, `🧾 ${forOther ? fmtDate(str(sum.month).slice(0, 7) + '-15', { day: undefined, month: 'long', year: 'numeric' }) : monthName} total: ${peso(mt)}`)) : null;
@@ -395,16 +350,17 @@
     const list = soonRows.length ? h('ul', { class: 'm-list' }, soonRows.map(billLi)) : (laterRows.length ? null : empty(rows.length ? 'Nothing left to pay. 🎉' : 'No bills listed. 🎉'));
     const out = outlook.length ? h('div', { class: 'm-outlook' }, h('p', { class: 'm-h' }, '🔭 Outlook'), h('ul', { class: 'bullets' }, outlook.map((x) => h('li', null, clipped(x, 90))))) : null;
     const dueSoon = rows.filter((r) => r.soon).length;
-    return card('peach', '💳', 'Bills, loans & subscriptions', [
-      rows.length || subs.length ? totals : null, sumLine,
-      overN ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `🚨 ${overN} overdue · ${peso(overAmt)}`)) : null,
-      list,
-      foldBox('m-bills-all', laterRows.length ? `All other bills (${laterRows.length})` : 'All other bills', laterRows.length ? h('ul', { class: 'm-list' }, laterRows.map(billLi)) : null, false),
+    return card('peach', '💳', 'Bills', [
+      rows.length || subs.length ? totals : null,
+      overN ? h('p', { class: 'summary' }, h('span', { class: 'chip due-over' }, `${overN} overdue · ${peso(overAmt)}`)) : null,
+      foldBox('m-bills-soon', soonRows.length ? `Due soon (${soonRows.length})` : 'Due soon', list, false),
+      foldBox('m-bills-all', laterRows.length ? `Other bills (${laterRows.length})` : 'Other bills', laterRows.length ? h('ul', { class: 'm-list' }, laterRows.map(billLi)) : null, false),
       doneFold(paid.length, h('ul', { class: 'm-list' }, paid.map(billLi)), 'bills-paid'),
       foldBox('m-outlook', outlook.length ? `Outlook (${outlook.length})` : 'Outlook', out, false),
       foldBox('m-subs', subs.length ? `Subscriptions (${subs.length})` : 'Subscriptions', subs.length ? subsBlock(subs, st) : null, false),
-      sum && pick(sum, 'note') ? h('details', { class: 'm-fold' }, h('summary', null, h('span', null, '📝 Summary note')), h('p', { class: 'small' }, clipped(pick(sum, 'note'), 140))) : null],
-      { badge: dueSoon ? `🔔 ${dueSoon} due ≤3d` : open.length || null, sub: 'Due soon on top · full lists fold away' });
+      sumLine,
+      sum && pick(sum, 'note') ? h('details', { class: 'm-fold' }, h('summary', null, h('span', null, 'Note')), h('p', { class: 'small' }, clipped(pick(sum, 'note'), 140))) : null],
+      { badge: dueSoon ? `${dueSoon} due soon` : open.length || null });
   }
   const SUB_ST = { active: ['🟢', 'Active', 'm-paid'], 'maybe lapsed': ['🟠', 'Maybe lapsed', 'm-unpaid'], cancelled: ['⚫', 'Cancelled', 'm-cancel'] };
   const CYCLE = { monthly: [1, '/mo'], month: [1, '/mo'], yearly: [1 / 12, '/yr'], annual: [1 / 12, '/yr'], annually: [1 / 12, '/yr'], year: [1 / 12, '/yr'],
@@ -475,10 +431,10 @@
     };
     const open = rows.filter((r) => r.key !== 'decided'), done = rows.filter((r) => r.key === 'decided');
     const tips = arr(d.finance_tips).map((x) => (typeof x === 'string' ? { text: x.trim() } : x && typeof x === 'object' ? { title: pick(x, 'title', 'name'), text: pick(x, 'text', 'detail', 'tip') } : null)).filter((x) => x && (x.title || x.text));
-    return card('lemon', '🤔', 'Decisions & strategy', [
-      open.length ? h('ul', { class: 'm-list' }, open.map(li)) : empty('Nothing waiting on you. 🧘'),
+    return card('lemon', '🤔', 'Decisions', [
+      foldBox('m-decisions', open.length ? `Open (${open.length})` : 'Open', open.length ? h('ul', { class: 'm-list' }, open.map(li)) : empty('None.'), false),
       doneFold(done.length, h('ul', { class: 'm-list' }, done.map(li)), 'dec-done'),
-      tips.length ? h('details', { class: 'm-fold', id: 'm-finance_tips' }, h('summary', null, h('span', null, `🧭 Money strategy (${tips.length})`)),
+      tips.length ? h('details', { class: 'm-fold', id: 'm-finance_tips' }, h('summary', null, h('span', null, `Strategy (${tips.length})`)),
         h('ol', { class: 'm-tips' }, tips.map((x) => h('li', null, x.title ? h('strong', null, x.title) : null, x.title && x.text ? ' — ' : null, x.text ? h('span', null, x.text) : null)))) : null],
       { badge: open.length || null });
   }
@@ -564,9 +520,8 @@
       const dd = daysBetween(t, cyc.next.iso), isToday = cyc.last.iso === t;
       payday = h('div', { class: 'm-payday' + (isToday ? ' today' : '') },
         isToday ? h('p', { class: 'm-pay-big' }, '🎉 Payday today · ', h('strong', null, peso(cyc.last.p.amount))) : null,
-        h('p', { class: isToday ? 'small' : 'm-pay-big' }, '📆 Next payday ', h('strong', null, fmtDate(cyc.next.iso, { weekday: 'short' })),
-          ` · ${relDays(dd)} · `, h('strong', null, peso(cyc.next.p.amount)), cyc.next.p.est ? h('span', { class: 'muted small' }, ' (est.)') : null),
-        h('p', { class: 'small muted' }, 'Paydays: ', M.paydays.map((p) => (p.day >= 29 ? `${p.day} (or month-end)` : String(p.day))).join(' & ')));
+        h('p', { class: isToday ? 'small' : 'm-pay-big' }, 'Next payday ', h('strong', null, fmtDate(cyc.next.iso, { weekday: 'short' })),
+          ` · ${relDays(dd)} · `, h('strong', null, peso(cyc.next.p.amount))));
     }
     const fold = (title, n, total, body) => h('details', { class: 'm-fold' },
       h('summary', null, h('span', null, title, ` (${n})`), h('span', { class: 'm-num' }, peso(total))), body);
@@ -589,7 +544,7 @@
         h('div', { class: 'meter-foot small muted' }, !ok ? (L.term ? `term “${L.term}”` : 'no term') : left === 0 ? '🎉 Paid off' :
           `${paid}/${total} paid · ${left} mo left · ≈ payoff ${monthLabel(ty, tm - 1 + left)}${L.amount != null ? ` · ≈ ${peso(left * L.amount)} to go` : ''}`));
     }))], false) : null;
-    return card('mint', '💰', 'Pay & free cash', [tiles, diffs, payday, freeCashBlock(d), allow, ded, loans, M.note ? h('p', { class: 'm-note' }, '📝 ', M.note) : null], { sub: 'Slip totals are the source of truth', wide: true });
+    return card('mint', '💰', 'Pay', [tiles, payday, foldBox('m-pay-more', 'Details', [diffs, freeCashBlock(d), allow, ded, loans, M.note ? h('p', { class: 'm-note' }, M.note) : null], false)], { wide: true });
   }
 
   function freeCashBlock(d) {
@@ -678,7 +633,7 @@
       h('div', { class: 'm-top' }, h('strong', { class: 'm-name' }, `${k + 1}. ${x.name}`), h('span', { class: 'm-amt' }, peso(x.bal))),
       h('div', { class: 'm-meta' }, x.rate != null ? h('span', { class: 'chip m-over' }, `${fmtNum(x.rate)}% / yr`) : h('span', { class: 'chip m-neutral' }, 'rate ?'),
         x.min != null ? h('span', { class: 'chip' }, `min ${peso(x.min)}`) : null, k === 0 && (x.bal ?? 0) > 0 ? h('span', { class: 'chip m-paid' }, '🎯 extra cash goes here') : null))));
-    return card('rose', '⛰️', 'Debt-free plan', [tiles, prog, eta, foldBox('m-debts-avalanche', 'Avalanche order (highest rate first)', [h('p', { class: 'm-h' }, '🏔️ Highest rate first'), list], false)], { badge: open.length || null, sub: 'Money · estimate' });
+    return card('rose', '⛰️', 'Debts', [tiles, prog, foldBox('m-debts-avalanche', 'Plan', [eta, list], false)], { badge: open.length || null });
   }
 
   // Only render money cards whose key is present (keeps the board clean when the writer omits them).
@@ -731,18 +686,17 @@
     const px = window.Progress ? window.Progress.cards(d) : { today: [], money: [], goals: [] };
     const habitsCard = window.Habits ? window.Habits.el() : null;
     const T = (fn, id) => tag('today', id)(safe(fn));
-    const Oth = (fn, id) => tag('other', id)(safe(fn));
-    // Default Today = four plain sections. Everything else is under More (Other / Week / Money / …).
+    // Today = schedule, next days, a few to-dos/reminders, Due soon. Verse, habits, taskings and Update live under More.
     board.replaceChildren(...[
-      T(focusTodayCard, 'c-today'), T(focusNextCard, 'c-next'), T(focusBillsCard, 'c-duesoon'), T(focusDebtsCard, 'c-debts'),
-      Oth(headerCard, 'c-hero'), tag('other')(habitsCard), Oth(todayListCard, 'c-todo'), Oth(taskingsCard, 'c-taskings'),
-      ...(px.today || []).map(tag('other')), ...(fx.todayMid || []).map(tag('other')),
+      T(todayListCard, 'c-todo'), T(dueSoonCard, 'c-duesoon'),
+      tag('more', 'c-hero')(safe(headerCard)), tag('more')(habitsCard), tag('more', 'c-taskings')(safe(taskingsCard)),
+      ...(px.today || []).map(tag('more')), ...(fx.todayMid || []).map(tag('more')),
       ...(fx.week || []).map(tag('week')), ...money(moneyCardsLate(d), () => 'week'),
       ...money(moneyCards(d)), ...(px.money || []).map(tag('money')),
       ...(px.goals || []).map(tag('goals')), ...(fx.goals || []).map(tag('goals')),
       ...(fx.links || []).map(tag('links')), ...(fx.fitness || []).map(tag('fitness')), ...(fx.search || []).map(tag('search')),
-      tag('other', 'c-ideas')(safe(ideasCard)), ...(fx.more || []).map(tag('other')),
-      ...[].concat(safe(extraCards)).map(tag('other')), ...(fx.todayEnd || []).map(tag('other'))].filter(Boolean));
+      tag('more', 'c-ideas')(safe(ideasCard)), ...(fx.more || []).map(tag('more')),
+      ...[].concat(safe(extraCards)).map(tag('more')), ...(fx.todayEnd || []).map(tag('more'))].filter(Boolean));
     $('updated').textContent = str(d.updated) ? '⟳ ' + fmtUpdated(str(d.updated)) : '';
     if (F) F.afterRender(d);
   }
